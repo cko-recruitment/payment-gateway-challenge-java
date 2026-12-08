@@ -23,9 +23,6 @@
         <jacoco.version>0.8.12</jacoco.version>
         <springdoc.version>2.6.0</springdoc.version>
         <dependency-check.version>10.0.4</dependency-check.version>
-        <asciidoctor-maven-plugin.version>3.0.0</asciidoctor-maven-plugin.version>
-        <asciidoctorj-diagram.version>2.3.1</asciidoctorj-diagram.version>
-        <exec-maven-plugin.version>3.4.1</exec-maven-plugin.version>
         <swagger-annotations.version>2.2.22</swagger-annotations.version>
         <jackson-databind-nullable.version>0.2.6</jackson-databind-nullable.version>
     </properties>
@@ -172,72 +169,7 @@
                 </configuration>
             </plugin>
 
-            <!-- 4) Redoc bundle to target/docs/api.html, straight from the contract-first YAML.
-                     Contract-First: src/main/resources/openapi/payment-gateway.yaml is the
-                     single source of truth, so the docs must be rendered from that file. No running app and
-                     no generated target/openapi.json are involved. -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.4.1</version>
-                <executions>
-                    <execution>
-                        <id>redoc-from-yaml</id>
-                        <phase>prepare-package</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration>
-                            <executable>npx</executable>
-                            <arguments>
-                                <argument>--yes</argument>
-                                <argument>redoc-cli</argument>
-                                <argument>build</argument>
-                                <argument>${project.basedir}/src/main/resources/openapi/payment-gateway.yaml</argument>
-                                <argument>-o</argument>
-                                <argument>${project.build.directory}/docs/api.html</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- 5) AsciiDoc + PlantUML design.html on prepare-package -->
-            <plugin>
-                <groupId>org.asciidoctor</groupId>
-                <artifactId>asciidoctor-maven-plugin</artifactId>
-                <version>${asciidoctor-maven-plugin.version}</version>
-                <configuration>
-                    <sourceDirectory>src/docs/asciidoc</sourceDirectory>
-                    <outputDirectory>${project.build.directory}/docs</outputDirectory>
-                    <!-- src/docs/asciidoc may not exist yet. process-asciidoc already tolerates a missing
-                         sourceDirectory (renders nothing, fails nothing): version 3.0.0 exposes no
-                         failIfNoSources parameter, so declaring one only yields an "unknown parameter"
-                         warning. Nothing to configure here. -->
-                    <attributes>
-                        <toc>left</toc>
-                        <data-uri/>
-                    </attributes>
-                    <requires>
-                        <require>asciidoctor-diagram</require>
-                    </requires>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>render-design</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>process-asciidoc</goal>
-                        </goals>
-                    </execution>
-                </executions>
-                <dependencies>
-                    <dependency>
-                        <groupId>org.asciidoctor</groupId>
-                        <artifactId>asciidoctorj-diagram</artifactId>
-                        <version>${asciidoctorj-diagram.version}</version>
-                    </dependency>
-                </dependencies>
-            </plugin>
-            <!-- 6) Surefire: E2E tests carry @Tag("e2e") and are excluded from the default
+            <!-- 4) Surefire: E2E tests carry @Tag("e2e") and are excluded from the default
                      lifecycle; `make e2e` (-Pe2e) selects exactly those tags instead. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
