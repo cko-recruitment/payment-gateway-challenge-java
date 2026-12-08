@@ -237,6 +237,8 @@ documents are kept in the repository root on purpose — they are the evidence o
 | `SPEC.md` | The specification: state machine, idempotency contract with the fingerprint field table, error-mapping tables, PCI lifecycle and validation boundaries — written before any code. |
 | `SLICES.md` | The vertical-slice plan: each slice declares its scope (files to create, modify, never touch), the exact test list, the verification command and the invariants it protects. |
 
+*Note: `SLICES.md` has been fully translated into English to demonstrate the precise AI orchestration structure. `PROJECT_CHARTER.md` and `SPEC.md` are retained in their original working language (Chinese) to serve as the authentic prompt history and architectural raw data.*
+
 The loop was strict TDD per slice: write the failing test, show the failure, implement the minimum,
 refactor, then stop at a gate for human review (`mvn test -Dtest=...`, never `mvn verify`, which is
 the release gate). Architectural claims are enforced by executable rules instead of review comments —

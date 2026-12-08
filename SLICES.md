@@ -1,40 +1,40 @@
 # Slices Plan (Phase 1)
 
 > Package root is `com.example.gateway`, per PROJECT_CHARTER section 7.
-> **Per-slice GATE**：每个 slice 的 GATE 是 `mvn test -Dtest=XxxTest`（或 `mvn test`），不是 `mvn verify`。`mvn verify -Pcoverage-gate` 是 Slice 12 完成后的最终 DoD 门禁。
+> **Per-slice GATE**: the gate for every slice is `mvn test -Dtest=XxxTest` (or `mvn test`), not `mvn verify`. `mvn verify -Pcoverage-gate` is the final Definition-of-Done gate, run once Slice 12 is complete.
 
 ## Cross-slice contract
 
 - `BankSimulatorAdapter` returns `ProcessorResult` only. It never creates `Payment`, never touches `PaymentRepository`, never touches `IdempotencyService`.
 - `RoutingEngine` returns `Optional<PaymentProcessor>`. Mapping empty to `INVALID_REQUEST` is `PaymentCommandService`'s responsibility.
-- **`PROCESSOR_UNAVAILABLE` → `Payment.status=UNKNOWN` → HTTP `503` → `retryable=true` → `markCompleted(UNKNOWN)`.** 客户端需新 key 重试，同 key 返回首次 UNKNOWN。
-- `PROCESSOR_TIMEOUT` / `PROCESSOR_UNCERTAIN` / `GATEWAY_INTERNAL_ERROR` → `Payment.status=UNKNOWN` → HTTP `503` → 同上。
-- `INVALID_REQUEST` → `Payment.status=REJECTED` → HTTP `400` → `retryable=false` → `markCompleted(REJECTED)`。request 本身有问题，需商户修正。
-- Both `REJECTED` and `UNKNOWN` are terminal domain statuses; the HTTP code split (`400` vs `503`) happens in `GlobalExceptionHandler`, not in domain.
+- **`PROCESSOR_UNAVAILABLE` → `Payment.status=UNKNOWN` → HTTP `503` → `retryable=true` → `markCompleted(UNKNOWN)`.** The client must retry with a new key; the same key returns the first UNKNOWN.
+- `PROCESSOR_TIMEOUT` → `504`, `PROCESSOR_UNCERTAIN` → `502`, `GATEWAY_INTERNAL_ERROR` → `500`, all with `Payment.status=UNKNOWN` → otherwise identical to the line above.
+- `INVALID_REQUEST` → `Payment.status=REJECTED` → HTTP `400` → `retryable=false` → `markCompleted(REJECTED)`. The request itself is wrong, so the merchant must correct it.
+- Both `REJECTED` and `UNKNOWN` are terminal domain statuses; the HTTP code split (`400` vs `5xx`) happens in `GlobalExceptionHandler`, not in domain.
 - These mappings are asserted in Slice 7 (domain status) and Slice 10 (HTTP code). Any change to one must be reflected in the other.
 
 ---
 
-## 切片总览
+## Slice overview
 
-| # | 切片 | 关键测试 | 覆盖 INV |
+| # | Slice | Key tests | Invariants |
 |---|---|---|---|
-| 1 | OpenAPI + Maven 插件链 + Makefile + 编译 | 契约生成成功；`make build` 通过 | — |
-| 2 | domain 模型 + PaymentRepository + ArchUnit | domain 不含 PCI 字段；query service 不调用 save | INV-1 |
-| 3 | PaymentProcessor 接口 + BankSimulatorAdapter（含映射表与 Math.toIntExact） | 奇数→AUTHORIZED、偶数→DECLINED、0→UNKNOWN/UNCERTAIN、连接拒绝→UNKNOWN/UNAVAILABLE | INV-3, INV-5 |
-| 4 | RoutingEngine + 多 processor 路由 | 按 merchantAccount 选择；无可用 processor → Optional.empty() | INV-4 |
-| 5 | PaymentRequestValidator + 业务规则测试 | Luhn、币种白名单、过期日期 | — |
-| 6 | IdempotencyService + 指纹 + TTL 清扫 | PENDING→409、COMPLETED→返回首次、MISMATCH→422、指纹不含 cvv、不同 referenceId→不同指纹 | INV-2 |
-| 7 | PaymentCommandService 核心编排 | 四态映射、幂等 check 先于业务校验、UNKNOWN 存储 | INV-2, INV-3, INV-5 |
-| 8 | ProcessorInvoker + 异常映射 | 超时→UNKNOWN/TIMEOUT、内部异常→UNKNOWN/INTERNAL_ERROR、连接拒绝→UNKNOWN/UNAVAILABLE | INV-3, INV-5 |
-| 9 | PaymentQueryService + 读路径隔离测试 | 读路径不依赖 processor / idempotency | — |
-| 10 | Controller + @WebMvcTest | 状态码、Problem Details、响应无 PAN/CVV、UNKNOWN 语义、authorizationCode 仅 AUTHORIZED | INV-1 |
-| 11 | AOP + PaymentLogView + PaymentMetrics + Actuator 收敛 | 日志不含 PAN/CVV、指标标签无 PAN 与 authorizationCode | INV-1 |
-| 12 | AsciiDoc + PlantUML + README 决策记录 | 九张图渲染、design.html 自包含 | — |
+| 1 | OpenAPI + Maven plugin chain + Makefile + compilation | contract generation succeeds; `make build` passes | — |
+| 2 | domain model + PaymentRepository + ArchUnit | domain holds no PCI fields; query service does not call save | INV-1 |
+| 3 | PaymentProcessor interface + BankSimulatorAdapter (mapping table and Math.toIntExact) | odd → AUTHORIZED, even → DECLINED, 0 → UNKNOWN/UNCERTAIN, connection refused → UNKNOWN/UNAVAILABLE | INV-3, INV-5 |
+| 4 | RoutingEngine + multi-processor routing | selects by merchantAccount; no processor available → Optional.empty() | INV-4 |
+| 5 | PaymentRequestValidator + business-rule tests | Luhn, currency whitelist, expiry date | — |
+| 6 | IdempotencyService + fingerprint + TTL sweep | PENDING → 409, COMPLETED → returns the first response, MISMATCH → 422, fingerprint excludes cvv, different referenceId → different fingerprint | INV-2 |
+| 7 | PaymentCommandService core orchestration | four-state mapping, idempotency check before business validation, UNKNOWN is stored | INV-2, INV-3, INV-5 |
+| 8 | ProcessorInvoker + exception mapping | timeout → UNKNOWN/TIMEOUT, internal error → UNKNOWN/INTERNAL_ERROR, connection refused → UNKNOWN/UNAVAILABLE | INV-3, INV-5 |
+| 9 | PaymentQueryService + read-path isolation tests | the read path does not depend on processor / idempotency | — |
+| 10 | Controller + @WebMvcTest | status codes, Problem Details, no PAN/CVV in responses, UNKNOWN semantics, authorizationCode only for AUTHORIZED | INV-1 |
+| 11 | AOP + PaymentLogView + PaymentMetrics + Actuator surface | logs contain no PAN/CVV, metric tags contain no PAN and no authorizationCode | INV-1 |
+| 12 | AsciiDoc + PlantUML + README decision record | nine diagrams render, design.html is self-contained | — |
 
 ---
 
-## Slice 1 详细测试点
+## Slice 1 in detail
 
 ### SCOPE
 
@@ -44,7 +44,7 @@
 
 **Files to MODIFY**
 - `pom.xml`
-- `.gitignore`（新增 `target/` 条目）
+- `.gitignore` (add a `target/` entry)
 
 **Files to DELETE**
 - `build.gradle`
@@ -76,7 +76,7 @@
 
 ---
 
-## Slice 2 详细测试点
+## Slice 2 in detail
 
 ### SCOPE
 
@@ -105,15 +105,15 @@
 ### TESTS
 
 - `paymentDoesNotExposeCardNumberOrCvv`
-  - 反射断言 `Payment.class` 无字段名为 `cardNumber` 或 `cvv`。
+  - reflection: `Payment.class` declares no field named `cardNumber` or `cvv`.
 - `domainAndServiceDoNotReferencePciTypes`
   - Rule A: classes under `..domain..` must NOT declare a field named `cardNumber` or `cvv`.
   - Rule B: classes under `..service..` must NOT declare a field named `cardNumber` or `cvv`.
   - Rule C: classes under `..domain..` must NOT reference `PaymentRequest`, `PaymentSource`, or any class declaring a `cardNumber` / `cvv` field.
   - Rule D (NOT a rule, explicitly documented as excluded): `..service..` MAY reference `PaymentRequest` — this is necessary to pass PAN/CVV through to `ProcessorRequest`. This is a deliberate design choice, not an oversight.
 - `queryServiceMustNotCallPaymentRepositorySave`
-  - ArchUnit 规则：`..service.query..` 中的类不得调用 `PaymentRepository.save`。
-  - **规则在此声明；`PaymentQueryService` 在 Slice 9 才出现，因此本切片规则通过是因为候选集为空。Slice 9 新增该类后，此规则才真正生效。**
+  - ArchUnit rule: classes under `..service.query..` must not call `PaymentRepository.save`.
+  - **The rule is declared here; `PaymentQueryService` only appears in Slice 9, so in this slice the rule passes because the candidate set is empty. Once Slice 9 adds that class, the rule becomes substantive.**
 
 ### VERIFICATION
 
@@ -121,11 +121,11 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-1**。
+- **INV-1**.
 
 ---
 
-## Slice 3 详细测试点
+## Slice 3 in detail
 
 ### SCOPE
 
@@ -152,20 +152,20 @@
 ### TESTS
 
 - `authorizesWhenCardNumberEndsWithOddSuffix`
-  - `ProcessorResult.status=AUTHORIZED`，`gatewayErrorCode=null`，`retryable=false`，`authorizationCode` 非空。
+  - `ProcessorResult.status=AUTHORIZED`, `gatewayErrorCode=null`, `retryable=false`, `authorizationCode` is not blank.
 - `declinesWhenCardNumberEndsWithEvenSuffix`
-  - `ProcessorResult.status=DECLINED`，`gatewayErrorCode=null`，`retryable=false`。
+  - `ProcessorResult.status=DECLINED`, `gatewayErrorCode=null`, `retryable=false`.
 - `unknownUncertainWhenBankReturns503ForZeroSuffix`
-  - `ProcessorResult.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_UNCERTAIN`，`retryable=true`。
+  - `ProcessorResult.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_UNCERTAIN`, `retryable=true`.
 - `unknownUnavailableWhenConnectionRefused`
-  - 模拟连接拒绝。
-  - `ProcessorResult.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_UNAVAILABLE`，`retryable=true`。
+  - simulate a refused connection.
+  - `ProcessorResult.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_UNAVAILABLE`, `retryable=true`.
 - `unknownTimeoutWhenReadTimeout`
-  - 模拟读超时。
-  - `ProcessorResult.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_TIMEOUT`，`retryable=true`。
+  - simulate a read timeout.
+  - `ProcessorResult.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_TIMEOUT`, `retryable=true`.
 - `unknownUncertainWhenBankReturnsOther5xx`
-  - 模拟非超时 5xx。
-  - `ProcessorResult.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_UNCERTAIN`，`retryable=true`。
+  - simulate a non-timeout 5xx.
+  - `ProcessorResult.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_UNCERTAIN`, `retryable=true`.
 - `unknownUncertainWhenBankReturns4xx`
   - Simulate bank simulator returns HTTP 400 with body `{ "error_message": "..." }`
   - Assert `ProcessorResult.status = UNKNOWN`
@@ -173,9 +173,9 @@
   - Assert `retryable = true`
   - Assert `ProcessorResult` contains no `cardNumber` or `cvv`
 - `processorResultDoesNotExposePciFields`
-  - 反射断言 `ProcessorResult.class` 无 `cardNumber` / `cvv` 字段。
+  - reflection: `ProcessorResult.class` declares no `cardNumber` / `cvv` field.
 
-**注意**：`BankSimulatorAdapter` 内部使用 `Math.toIntExact(amount)` 转换，业务上限保证永不溢出。
+**Note**: `BankSimulatorAdapter` converts amounts with `Math.toIntExact(amount)`; the business upper bound guarantees it can never overflow.
 
 ### VERIFICATION
 
@@ -183,12 +183,12 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-3**：bank 原始错误不泄露为 domain 错误码。
-- **INV-5**：所有不确定/未接触下游的失败映射到 `UNKNOWN` + 具体 `gatewayErrorCode`。
+- **INV-3**: a raw bank error code never leaks out as a domain error code.
+- **INV-5**: every uncertain failure, and every failure where the downstream was certainly not reached, maps to `UNKNOWN` with a specific `gatewayErrorCode`.
 
 ---
 
-## Slice 4 详细测试点
+## Slice 4 in detail
 
 ### SCOPE
 
@@ -215,13 +215,13 @@
 ### TESTS
 
 - `routesKnownMerchantAccountToConfiguredProcessor`
-  - 注册一个 `merchantAccount="merchant-a"` 的 `PaymentProcessor`。
-  - 断言 `RoutingEngine.select("merchant-a")` 返回 `Optional` 含该实例。
+  - register one `PaymentProcessor` for `merchantAccount="merchant-a"`.
+  - assert that `RoutingEngine.select("merchant-a")` returns an `Optional` containing that instance.
 - `returnsEmptyOptionalForUnknownMerchantAccount`
-  - 断言返回 `Optional.empty()`，不抛异常。
-  - **不在此断言 `INVALID_REQUEST`**——那属于 `PaymentCommandService`。
+  - assert it returns `Optional.empty()` and does not throw.
+  - **Do not assert `INVALID_REQUEST` here** — that mapping belongs to `PaymentCommandService`.
 - `routingEngineDoesNotReferenceGatewayErrorCodeOrPaymentStatus`
-  - ArchUnit 或类路径检查：`RoutingEngine` 不依赖 `GatewayErrorCode` / `PaymentStatus`。
+  - ArchUnit or classpath check: `RoutingEngine` does not depend on `GatewayErrorCode` / `PaymentStatus`.
 
 ### VERIFICATION
 
@@ -229,11 +229,11 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-4**。
+- **INV-4**.
 
 ---
 
-## Slice 5 详细测试点
+## Slice 5 in detail
 
 ### SCOPE
 
@@ -261,12 +261,12 @@
 
 - `validLuhnPassesValidation`
 - `invalidLuhnFailsValidation`
-- `whitelistedCurrencyPassesValidation`（USD / EUR / GBP 各一条或参数化）
-- `nonWhitelistedCurrencyFailsValidation`（JPY）
+- `whitelistedCurrencyPassesValidation` (one case each for USD / EUR / GBP, or parameterized)
+- `nonWhitelistedCurrencyFailsValidation` (JPY)
 - `futureExpiryPassesValidation`
 - `pastExpiryFailsValidation`
 
-**金额边界不在此测试**：`amount >= 1` 和 `<= 1_000_000_000` 由 OpenAPI schema 层拦截，不属于 `PaymentRequestValidator`。
+**Amount bounds are not tested here**: `amount >= 1` and `<= 1_000_000_000` are enforced by the OpenAPI schema layer and do not belong to `PaymentRequestValidator`.
 
 ### VERIFICATION
 
@@ -274,11 +274,11 @@
 
 ### INVERSED INVARIANTS
 
-- None directly。
+- None directly.
 
 ---
 
-## Slice 6 详细测试点
+## Slice 6 in detail
 
 ### SCOPE
 
@@ -310,16 +310,16 @@
 
 - `absentKeyIsAtomicallyMarkedPending`
 - `pendingKeyThrowsConflict`
-  - 断言 `gatewayErrorCode=IDEMPOTENCY_IN_PROGRESS`。
+  - assert `gatewayErrorCode=IDEMPOTENCY_IN_PROGRESS`.
 - `completedSameFingerprintReturnsStoredResponse`
 - `completedDifferentFingerprintThrowsUnprocessable`
-  - 断言 `gatewayErrorCode=IDEMPOTENCY_KEY_REUSED`。
+  - assert `gatewayErrorCode=IDEMPOTENCY_KEY_REUSED`.
 - `fingerprintIgnoresCvv`
 - `fingerprintChangesWithReferenceId`
 - `fingerprintChangesWithCurrency`
 - `cleanupRemovesExpiredPendingRecord`
 - `fingerprintSignatureDoesNotAcceptCvv`
-  - 反射断言 `IdempotencyService.fingerprint` 签名不含 `cvv` 参数。
+  - reflection: the `IdempotencyService.fingerprint` signature has no `cvv` parameter.
 
 ### VERIFICATION
 
@@ -327,11 +327,11 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-2**、**INV-1**（指纹不含 cvv）。
+- **INV-2**, **INV-1** (the fingerprint excludes cvv).
 
 ---
 
-## Slice 7 详细测试点
+## Slice 7 in detail
 
 ### SCOPE
 
@@ -358,33 +358,33 @@
 ### TESTS
 
 - `authorizesWhenProcessorReturnsAuthorized`
-  - `Payment.status=AUTHORIZED`，response 含 `authorizationCode`。
+  - `Payment.status=AUTHORIZED`, response carries `authorizationCode`.
 - `declinesWhenProcessorReturnsDeclined`
-  - `Payment.status=DECLINED`，`gatewayErrorCode=null`，response 无 `authorizationCode`。
+  - `Payment.status=DECLINED`, `gatewayErrorCode=null`, response has no `authorizationCode`.
 - `validationFailureMarksCompletedRejectedAndDoesNotLeavePending`
-  - mock validator 失败。
-  - `Payment.status=REJECTED`，`gatewayErrorCode=INVALID_REQUEST`。
-  - 验证 `IdempotencyService.markCompleted(REJECTED)` 被调用，无 PENDING 遗留。
+  - mock a validator failure.
+  - `Payment.status=REJECTED`, `gatewayErrorCode=INVALID_REQUEST`.
+  - verify `IdempotencyService.markCompleted(REJECTED)` is called and no PENDING slot is left behind.
 - `noRouteMarksCompletedRejected`
-  - mock `RoutingEngine.select` 返回 `Optional.empty()`。
-  - `Payment.status=REJECTED`，`gatewayErrorCode=INVALID_REQUEST`。
-  - 验证 `markCompleted(REJECTED)` 被调用。
+  - mock `RoutingEngine.select` to return `Optional.empty()`.
+  - `Payment.status=REJECTED`, `gatewayErrorCode=INVALID_REQUEST`.
+  - verify `markCompleted(REJECTED)` is called.
 - `processorUnavailableMapsToUnknown`
-  - mock `ProcessorInvoker` 返回 `ProcessorResult(status=UNKNOWN, gatewayErrorCode=PROCESSOR_UNAVAILABLE)`。
-  - `Payment.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_UNAVAILABLE`。
-  - 验证 `markCompleted(UNKNOWN response)` 被调用。
+  - mock `ProcessorInvoker` to return `ProcessorResult(status=UNKNOWN, gatewayErrorCode=PROCESSOR_UNAVAILABLE)`.
+  - `Payment.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_UNAVAILABLE`.
+  - verify `markCompleted(UNKNOWN response)` is called.
 - `processorTimeoutMapsToUnknownAndStoresResponse`
-  - `Payment.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_TIMEOUT`。
-  - 验证 UNKNOWN 被存储。
+  - `Payment.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_TIMEOUT`.
+  - verify the UNKNOWN result is stored.
 - `processorUncertainMapsToUnknownAndStoresResponse`
-  - `Payment.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_UNCERTAIN`。
+  - `Payment.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_UNCERTAIN`.
 - `gatewayInternalErrorMapsToUnknownAndStoresResponse`
-  - `Payment.status=UNKNOWN`，`gatewayErrorCode=GATEWAY_INTERNAL_ERROR`。
+  - `Payment.status=UNKNOWN`, `gatewayErrorCode=GATEWAY_INTERNAL_ERROR`.
 - `idempotencyCheckRunsBeforeValidation`
-  - 使用 Mockito `InOrder`，断言 `IdempotencyService.checkAndMarkPending` 先于 `PaymentRequestValidator.validate`。
+  - using Mockito `InOrder`, assert `IdempotencyService.checkAndMarkPending` runs before `PaymentRequestValidator.validate`.
 - `validationSkippedWhenIdempotencyCompleted`
-  - mock idempotency 返回 `COMPLETED`。
-  - 断言返回存储响应；`PaymentRequestValidator.validate` 从未被调用。
+  - mock idempotency to return `COMPLETED`.
+  - assert the stored response is returned and `PaymentRequestValidator.validate` is never called.
 
 ### VERIFICATION
 
@@ -392,11 +392,11 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-2**、**INV-3**、**INV-5**。
+- **INV-2**, **INV-3**, **INV-5**.
 
 ---
 
-## Slice 8 详细测试点
+## Slice 8 in detail
 
 ### SCOPE
 
@@ -424,13 +424,13 @@
 
 - `normalResultPassesThroughUnchanged`
 - `connectionExceptionMappedToProcessorUnavailable`
-  - 断言 `ProcessorResult.status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_UNAVAILABLE`，`retryable=true`。
+  - assert `ProcessorResult.status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_UNAVAILABLE`, `retryable=true`.
 - `timeoutExceptionMappedToProcessorTimeout`
-  - 断言 `status=UNKNOWN`，`gatewayErrorCode=PROCESSOR_TIMEOUT`，`retryable=true`。
+  - assert `status=UNKNOWN`, `gatewayErrorCode=PROCESSOR_TIMEOUT`, `retryable=true`.
 - `runtimeExceptionMappedToGatewayInternalError`
-  - 断言 `status=UNKNOWN`，`gatewayErrorCode=GATEWAY_INTERNAL_ERROR`，`retryable=true`。
+  - assert `status=UNKNOWN`, `gatewayErrorCode=GATEWAY_INTERNAL_ERROR`, `retryable=true`.
 
-**注意**：5xx → `PROCESSOR_UNCERTAIN` 的映射在 Slice 3（`BankSimulatorAdapter`）已经覆盖，不属于 `ProcessorInvoker`。此切片不再单独测试 5xx。
+**Note**: the 5xx → `PROCESSOR_UNCERTAIN` mapping is already covered in Slice 3 (`BankSimulatorAdapter`) and does not belong to `ProcessorInvoker`; this slice does not test 5xx again.
 
 ### VERIFICATION
 
@@ -438,11 +438,11 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-3**、**INV-5**。
+- **INV-3**, **INV-5**.
 
 ---
 
-## Slice 9 详细测试点
+## Slice 9 in detail
 
 ### SCOPE
 
@@ -451,7 +451,7 @@
 - `src/test/java/com/example/gateway/service/query/PaymentQueryServiceTest.java`
 
 **Files to MODIFY**
-- `src/test/java/com/example/gateway/architecture/ArchitectureTest.java`（补 query 隔离规则）
+- `src/test/java/com/example/gateway/architecture/ArchitectureTest.java` (add the query isolation rule)
 
 **DO NOT TOUCH**
 - `src/main/java/com/checkout/payment/gateway/**`
@@ -471,7 +471,7 @@
 - `findByIdReturnsResponseWhenPresent`
 - `findByIdThrowsPaymentNotFoundWhenMissing`
 - `queryServiceMustNotDependOnProcessorIdempotencyOrRouting`
-  - ArchUnit：`PaymentQueryService` 不引用 `PaymentProcessor`、`IdempotencyService`、`RoutingEngine`。
+  - ArchUnit: `PaymentQueryService` does not reference `PaymentProcessor`, `IdempotencyService` or `RoutingEngine`.
 
 **Slice 9 decisions (locked):**
 - `findById(UUID)` returns `Payment` (domain), not `PaymentResponse`. `Payment -> PaymentResponse` is Slice 10's job (consistent with D2 from Slice 7).
@@ -480,7 +480,7 @@
 - ArchUnit rules are declared as `@Test` methods against the shared `PROJECT_CLASSES` `ClassFileImporter` (established in Slice 2), NOT as `@ArchTest` fields. Deliberate: keeps `ArchitectureTest` independent of ArchUnit's JUnit engine class caching.
 - Reverse verification (Charter 10.5): both Slice 2's `queryServiceMustNotCallPaymentRepositorySave` and Slice 9's `queryServiceMustNotDependOnProcessorIdempotencyOrRouting` were proven non-vacuous by temporarily injecting a violation (a `save()` call and a `RoutingEngine` field respectively), observing the expected `ArchitectureTest` failure, then restoring from a byte-identical backup (md5 `927b38d7...`). Suite green before and after.
 
-**关键**：本切片新增 `PaymentQueryService` 后，Slice 2 声明的 `queryServiceMustNotCallPaymentRepositorySave` 规则**从空集变为实质验证**。
+**Key point**: now that this slice adds `PaymentQueryService`, the `queryServiceMustNotCallPaymentRepositorySave` rule declared in Slice 2 moves **from an empty candidate set to real verification**.
 
 ### VERIFICATION
 
@@ -488,11 +488,11 @@
 
 ### INVERSED INVARIANTS
 
-- None directly。
+- None directly.
 
 ---
 
-## Slice 10 详细测试点
+## Slice 10 in detail
 
 ### SCOPE
 
@@ -517,45 +517,45 @@
 
 ### TESTS
 
-**成功路径**：
+**Success paths**:
 - `postPaymentReturnsAuthorized`
-  - 201，`status=AUTHORIZED`，`gatewayErrorCode=null`，`retryable=false`，`authorizationCode` 非空，JSON 不含 `cardNumber` / `cvv`。
+  - 201, `status=AUTHORIZED`, `gatewayErrorCode=null`, `retryable=false`, `authorizationCode` is not blank, JSON contains no `cardNumber` / `cvv`.
 - `postPaymentReturnsDeclined`
-  - 201，`status=DECLINED`，`gatewayErrorCode=null`，`authorizationCode=null`。
+  - 201, `status=DECLINED`, `gatewayErrorCode=null`, `authorizationCode=null`.
 - `postPaymentReturnsUnknown`
-  - 503，`status=UNKNOWN`，`gatewayErrorCode` ∈ {PROCESSOR_UNAVAILABLE, PROCESSOR_TIMEOUT, PROCESSOR_UNCERTAIN, GATEWAY_INTERNAL_ERROR}，`retryable=true`。
+  - 5xx by code (500 / 502 / 503 / 504), `status=UNKNOWN`, `gatewayErrorCode` in {PROCESSOR_UNAVAILABLE, PROCESSOR_TIMEOUT, PROCESSOR_UNCERTAIN, GATEWAY_INTERNAL_ERROR}, `retryable=true`.
 - `getPaymentReturnsExisting`
-  - 200，返回已保存 `PaymentResponse`。
+  - 200, returns the stored `PaymentResponse`.
 - `getPaymentReturns404`
-  - 404，ProblemDetails 不含 PCI 字段。
+  - 404, ProblemDetails contains no PCI fields.
 
-**错误路径**：
+**Error paths**:
 
 - `postPaymentReturns400InvalidRequest`
-  - 触发：业务校验失败。
-  - 断言：400，`type=urn:gateway:error:invalid-request`，`title=Bad Request`，`gatewayErrorCode=INVALID_REQUEST`，`retryable=false`。
-  - 断言 JSON **不包含** `cardNumber`、`cvv`、`error_message`、`stackTrace`、`detail`、`instance`。
-  - Content-Type 为 `application/problem+json`。
+  - trigger: business validation fails.
+  - assert: 400, `type=urn:gateway:error:invalid-request`, `title=Bad Request`, `gatewayErrorCode=INVALID_REQUEST`, `retryable=false`.
+  - assert the JSON does **not contain** `cardNumber`, `cvv`, `error_message`, `stackTrace`, `detail` or `instance`.
+  - Content-Type is `application/problem+json`.
 
 - `postPaymentReturns409IdempotencyInProgress`
-  - 触发：PENDING。
-  - 断言：409，`type=urn:gateway:error:idempotency-in-progress`，`title=Conflict`，`gatewayErrorCode=IDEMPOTENCY_IN_PROGRESS`，`retryable=true`。
-  - 禁止字段同上。
+  - trigger: PENDING.
+  - assert: 409, `type=urn:gateway:error:idempotency-in-progress`, `title=Conflict`, `gatewayErrorCode=IDEMPOTENCY_IN_PROGRESS`, `retryable=true`.
+  - forbidden fields as above.
 
 - `postPaymentReturns422IdempotencyKeyReused`
-  - 触发：指纹不匹配。
-  - 断言：422，`type=urn:gateway:error:idempotency-key-reused`，`title=Unprocessable Entity`，`gatewayErrorCode=IDEMPOTENCY_KEY_REUSED`，`retryable=false`。
-  - 禁止字段同上。
+  - trigger: fingerprint mismatch.
+  - assert: 422, `type=urn:gateway:error:idempotency-key-reused`, `title=Unprocessable Entity`, `gatewayErrorCode=IDEMPOTENCY_KEY_REUSED`, `retryable=false`.
+  - forbidden fields as above.
 
 - `postPaymentReturns503ProcessorUnavailable`
-  - 触发：连接拒绝 → `PROCESSOR_UNAVAILABLE`。
-  - 断言：503，`type=urn:gateway:error:processor-unavailable`，`title=Service Unavailable`，`gatewayErrorCode=PROCESSOR_UNAVAILABLE`，`retryable=true`。
-  - 禁止字段同上。
+  - trigger: connection refused → `PROCESSOR_UNAVAILABLE`.
+  - assert: 503, `type=urn:gateway:error:processor-unavailable`, `title=Service Unavailable`, `gatewayErrorCode=PROCESSOR_UNAVAILABLE`, `retryable=true`.
+  - forbidden fields as above.
 
-**关键边界**：
-- 上述四个错误测试各自独立。
-- 所有成功响应也不含 `cardNumber` / `cvv`。
-- `authorizationCode` 仅在 `AUTHORIZED` 且非 null。
+**Key boundaries**:
+- The four error tests above are independent of each other.
+- Success responses also contain no `cardNumber` / `cvv`.
+- `authorizationCode` is present only for `AUTHORIZED`, and is non-null.
 
 ### VERIFICATION
 
@@ -563,11 +563,11 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-1**、**INV-3**。
+- **INV-1**, **INV-3**.
 
 ---
 
-## Slice 11 详细测试点
+## Slice 11 in detail
 
 ### SCOPE
 
@@ -602,7 +602,7 @@
 - `recordsPaymentOutcomeWithStatusTag`
 - `recordsIdempotencyEventsWithResultTag`
 - `authorizationCodeNeverUsedAsMetricTag`
-  - 检查 `MeterRegistry` 所有 meter，断言无标签 key 为 `authorizationCode` 或 `cardNumberLastFour`。
+  - inspect every meter in the `MeterRegistry` and assert no tag key is `authorizationCode` or `cardNumberLastFour`.
 
 ### VERIFICATION
 
@@ -610,11 +610,13 @@
 
 ### INVERSED INVARIANTS
 
-- **INV-1**。
+- **INV-1**.
 
 ---
 
-## Slice 12 详细测试点
+## Slice 12 in detail
+
+> **Post-project Note**: The AsciiDoc/PlantUML documentation infrastructure planned in this slice was later removed. The project ultimately adopted a "Run Lean" approach and consolidated all architectural diagrams into a single `README.md`. This slice is preserved here as evidence of the original Spec-Driven Development (SDD) plan.
 
 ### SCOPE
 
@@ -632,7 +634,7 @@
 - `README.md`
 
 **Files to MODIFY**
-- `README.md`（已存在则重写为决策记录）
+- `README.md` (rewrite as a decision record if it already exists)
 - Promote all nested exceptions (`IdempotencyService.IdempotencyConflictException`, `IdempotencyService.IdempotencyKeyReusedException`, `PaymentQueryService.PaymentNotFoundException`, and any base classes) to top-level `com.example.gateway.exception.*` classes. Update all throws and catches. This removes the exception->service package inversion documented in README's Phase 3 polish items.
 - Update PROJECT_CHARTER.md §8.4 with the REJECTED-not-persisted sentence (from Slice 7 follow-up).
 - Update PROJECT_CHARTER.md §5.3 to verify PROCESSOR_UNAVAILABLE maps to UNKNOWN (not REJECTED).
@@ -640,8 +642,8 @@
 - Add `@AutoConfigureObservability` to PaymentControllerTest if any future test asserts on the `/actuator/prometheus` scrape path. Test-only annotation needed because Spring Boot 3.3 disables observability export in `@SpringBootTest` by default.
 
 **DO NOT TOUCH**
-- Any file under `src/main/java`（例外：仅限嵌套异常提升到 `exception/` 的移动，不改任何逻辑）
-- Any file under `src/test/java`（例外：仅限更新被移动异常的引用类型）
+- Any file under `src/main/java` (exception: moving nested exceptions into `exception/`, with no logic change)
+- Any file under `src/test/java` (exception: updating references to the moved exception types)
 - `pom.xml`
 - `Makefile`
 - `docker-compose.yml`
@@ -663,7 +665,7 @@
 
 ### INVERSED INVARIANTS
 
-- None。
+- None.
 ```
 
 ---
