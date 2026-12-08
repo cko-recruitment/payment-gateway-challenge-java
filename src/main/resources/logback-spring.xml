@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Console logging for the gateway (SPEC 11.1).
+
+  The [%X{correlationId:-NO_CORR}] field is what makes a log line joinable with the
+  payment.api.* metrics: ApiObservabilityInterceptor puts the id in MDC for the duration of the
+  request, and every line emitted meanwhile - including PaymentLoggingAspect's one line per payment -
+  carries it. NO_CORR marks work that happens outside a web request (e.g. the TTL sweep).
+-->
+<configuration>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level [%X{correlationId:-NO_CORR}] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- INFO keeps the adapter's per-call DEBUG diagnostics out of production output while still
+         emitting the payment line, which is the one line an operator needs. -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+</configuration>

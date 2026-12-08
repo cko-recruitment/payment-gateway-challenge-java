@@ -1,0 +1,24 @@
+# Single configuration source for the gateway. The skeleton's application.properties was folded in
+# here: it carried only this port plus two redundant springdoc flags (both are Spring defaults).
+
+server:
+  port: 8090
+
+# Routing: which merchant accounts this gateway can authorize for (INV-4: adding a processor is a
+# configuration change, not a core service change). RoutingConfiguration also defaults to merchant-a.
+bank:
+  merchant-accounts: merchant-a
+
+# Observability surface (SPEC 11.1): only the endpoints an operator needs are reachable.
+# `env` and `heapdump` are closed: env can echo configuration, heapdump dumps the whole heap -
+# neither belongs on a payment gateway's HTTP surface.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    env:
+      enabled: false
+    heapdump:
+      enabled: false
