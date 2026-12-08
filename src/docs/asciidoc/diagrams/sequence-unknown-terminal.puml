@@ -1,0 +1,45 @@
+@startuml sequence-unknown-terminal
+' All four uncertain outcomes collapse to UNKNOWN + 503 + markCompleted(UNKNOWN).
+autonumber
+actor Merchant
+participant "PaymentController" as C
+participant "PaymentCommandService" as CS
+participant "IdempotencyService" as I
+participant "ProcessorInvoker" as PI
+participant "BankSimulatorAdapter" as B
+participant "GlobalExceptionHandler" as H
+participant "InMemoryPaymentRepository" as Repo
+participant "PaymentMetrics" as M
+
+Merchant -> C : POST /payments + Idempotency-Key
+C -> CS : process(request, key)
+CS -> I : checkAndMarkPending(key, fingerprint)
+I --> CS : empty (ABSENT)
+CS -> PI : invoke(processor, processorRequest)
+PI -> B : POST /payments
+
+alt connection refused / DNS failure
+  B --> PI : ConnectException (definitely not reached)
+  PI --> CS : ProcessorResult(UNKNOWN, PROCESSOR_UNAVAILABLE)
+else read timeout
+  B --> PI : SocketTimeoutException (may have been processed)
+  PI --> CS : ProcessorResult(UNKNOWN, PROCESSOR_TIMEOUT)
+else other 5xx / gateway error
+  B --> PI : 5xx
+  PI --> CS : ProcessorResult(UNKNOWN, PROCESSOR_UNCERTAIN)
+else unexpected RuntimeException in the gateway
+  PI --> CS : ProcessorResult(UNKNOWN, GATEWAY_INTERNAL_ERROR)
+end
+
+CS -> Repo : save(Payment UNKNOWN)
+CS -> M : recordOutcome(UNKNOWN)
+CS -> I : markCompleted(key, fingerprint, Payment UNKNOWN)
+note over I
+  Stored with expiresAt = null (SPEC 2.5):
+  permanent, so the same key keeps replaying
+  this UNKNOWN and never re-enters the processor.
+end note
+CS --> C : Payment(UNKNOWN)
+C -> H : throw UncertainOutcomeException(gatewayErrorCode)
+H --> Merchant : 503 ProblemDetails (processor-unavailable URN, retryable = true)
+@enduml

@@ -1,0 +1,51 @@
+@startuml component-error-mapping
+' INV-3: downstream codes never leave the adapter; the handler owns HTTP shape.
+' All exception types below are TOP-LEVEL classes in com.example.gateway.exception (Slice 12).
+!pragma layout smetana
+skinparam componentStyle rectangle
+
+package "com.example.gateway.processor" {
+  [BankSimulatorAdapter\n(mapping table)]
+}
+package "com.example.gateway.routing" {
+  [ProcessorResult\nstatus + gatewayErrorCode + retryable]
+}
+package "com.example.gateway.service.command" {
+  [PaymentCommandService]
+}
+package "com.example.gateway.service.query" {
+  [PaymentQueryService]
+}
+package "com.example.gateway.exception" {
+  [InvalidRequestException]
+  [UncertainOutcomeException]
+  [IdempotencyException\n(abstract base)]
+  [IdempotencyConflictException]
+  [IdempotencyKeyReusedException]
+  [PaymentNotFoundException]
+  [GlobalExceptionHandler]
+}
+
+[BankSimulatorAdapter\n(mapping table)] --> [ProcessorResult\nstatus + gatewayErrorCode + retryable] : adapter-owned translation
+[ProcessorResult\nstatus + gatewayErrorCode + retryable] --> [PaymentCommandService] : gateway vocabulary only
+[PaymentCommandService] ..> [InvalidRequestException] : REJECTED
+[PaymentCommandService] ..> [UncertainOutcomeException] : UNKNOWN + code
+[PaymentCommandService] ..> [IdempotencyConflictException] : PENDING
+[PaymentCommandService] ..> [IdempotencyKeyReusedException] : MISMATCH
+[PaymentQueryService] ..> [PaymentNotFoundException] : read miss
+[IdempotencyException\n(abstract base)] <|-- [IdempotencyConflictException]
+[IdempotencyException\n(abstract base)] <|-- [IdempotencyKeyReusedException]
+
+' one @ExceptionHandler per type, all in the single @ControllerAdvice
+[IdempotencyConflictException] ..> [GlobalExceptionHandler] : @ExceptionHandler
+[IdempotencyKeyReusedException] ..> [GlobalExceptionHandler] : @ExceptionHandler
+[InvalidRequestException] ..> [GlobalExceptionHandler] : @ExceptionHandler
+[UncertainOutcomeException] ..> [GlobalExceptionHandler] : @ExceptionHandler
+[PaymentNotFoundException] ..> [GlobalExceptionHandler] : @ExceptionHandler
+
+[GlobalExceptionHandler] --> INVALID_REQUEST : 400 Bad Request\nurn:gateway:error:invalid-request
+[GlobalExceptionHandler] --> CONFLICT : 409 Conflict\nurn:gateway:error:idempotency-in-progress
+[GlobalExceptionHandler] --> UNPROCESSABLE : 422 Unprocessable Entity\nurn:gateway:error:idempotency-key-reused
+[GlobalExceptionHandler] --> UNAVAILABLE : 503 Service Unavailable\nurn:gateway:error:processor-unavailable
+[GlobalExceptionHandler] --> NOTFOUND : 404 Not Found\n(reuses invalid-request URN,\ngatewayErrorCode=PAYMENT_NOT_FOUND)
+@enduml

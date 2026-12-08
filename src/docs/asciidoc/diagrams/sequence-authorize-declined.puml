@@ -1,0 +1,30 @@
+@startuml sequence-authorize-declined
+' Explicit negative business conclusion: still a completed call, still 201.
+autonumber
+actor Merchant
+participant "PaymentController" as C
+participant "PaymentCommandService" as CS
+participant "IdempotencyService" as I
+participant "ProcessorInvoker" as PI
+participant "BankSimulatorAdapter" as B
+participant "InMemoryPaymentRepository" as Repo
+
+Merchant -> C : POST /payments + Idempotency-Key
+C -> CS : process(request, key)
+CS -> I : checkAndMarkPending(key, fingerprint)
+I --> CS : empty (ABSENT)
+CS -> CS : validate + route (ok)
+CS -> PI : invoke(processor, processorRequest)
+PI -> B : POST /payments
+B --> PI : 200 { authorized: false }
+PI --> CS : ProcessorResult(DECLINED, no authorizationCode)
+CS -> Repo : save(Payment DECLINED)
+CS -> I : markCompleted(key, fingerprint, Payment)
+CS --> C : Payment(DECLINED)
+C --> Merchant : 201 PaymentResponse { status: DECLINED, authorizationCode: null }
+note right of Merchant
+  Declined is a definite answer:
+  retryable = false, no metric tag
+  carries card data.
+end note
+@enduml

@@ -1,0 +1,34 @@
+@startuml state-payment-status
+' All four states are terminal. UNKNOWN is terminal from the API point of view only.
+!pragma layout smetana
+hide empty description
+
+state "CREATED" as CREATED
+state "AUTHORIZED" as AUTHORIZED
+state "DECLINED" as DECLINED
+state "REJECTED" as REJECTED
+state "UNKNOWN" as UNKNOWN
+
+[*] --> CREATED
+
+CREATED --> AUTHORIZED : processor returned authorized = true
+CREATED --> DECLINED   : processor returned authorized = false
+CREATED --> REJECTED   : validation failed / no route (processor not called)
+CREATED --> UNKNOWN    : PROCESSOR_UNAVAILABLE / TIMEOUT / UNCERTAIN / GATEWAY_INTERNAL_ERROR
+
+AUTHORIZED --> [*]
+DECLINED --> [*]
+REJECTED --> [*]
+UNKNOWN --> [*]
+
+note right of UNKNOWN
+  API-view terminal.
+  No auto-reconcile in this scope (Charter §2):
+  a merchant retries with a NEW Idempotency-Key.
+end note
+
+note bottom of REJECTED
+  Gateway decision, not a processor result.
+  Not persisted: only the idempotency record holds it (SPEC §3.5).
+end note
+@enduml
