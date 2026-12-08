@@ -1,4 +1,4 @@
-.PHONY: build test test-all test-unit test-integration test-arch verify run e2e docker-build docker-up docker-down clean verify-gate security
+.PHONY: build test test-all test-unit test-integration test-arch verify run e2e docker-build docker-up docker-down logs logs-sim clean verify-gate security
 
 build:        ## Compile, including contract generation
 	mvn -B clean compile
@@ -46,3 +46,9 @@ docker-down:  ## Stop everything
 
 clean:        ## Remove build output
 	mvn -B clean
+
+logs:         ## Follow gateway logs in real-time
+	docker compose logs -f gateway
+
+logs-sim:     ## Follow bank simulator logs in real-time
+	docker compose logs -f bank_simulator
