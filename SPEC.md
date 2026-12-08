@@ -107,7 +107,7 @@ IdempotencyRecord:
 | PENDING | 409 | `IDEMPOTENCY_IN_PROGRESS` | true | 不调用下游 |
 | COMPLETED + 指纹匹配 | 返回首次结果 | 按首次结果 | 按首次结果 | 不重新执行 |
 | COMPLETED + 指纹不匹配 | 422 | `IDEMPOTENCY_KEY_REUSED` | false | 不静默返回首次结果 |
-| COMPLETED + UNKNOWN（含 `PROCESSOR_UNAVAILABLE` / `PROCESSOR_TIMEOUT` / `PROCESSOR_UNCERTAIN` / `GATEWAY_INTERNAL_ERROR`） | 503 | 按首次结果 | true | 返回首次 UNKNOWN，不调用下游；客户端需**新 key** 重试 |
+| COMPLETED + UNKNOWN（含 `PROCESSOR_UNAVAILABLE` / `PROCESSOR_TIMEOUT` / `PROCESSOR_UNCERTAIN` / `GATEWAY_INTERNAL_ERROR`） | 5xx by code | 按首次结果 | true | 返回首次 UNKNOWN，不调用下游；客户端需**新 key** 重试 |
 
 **关键规则**：所有 `UNKNOWN` 场景（包括确定未接触下游的 `PROCESSOR_UNAVAILABLE`）都走 `markCompleted(UNKNOWN)`，不允许同 key 重试。INV-5 的统一语义优先于"确定未接触则可安全重试"的优化——保证 domain 状态机的简单性。
 
@@ -129,12 +129,12 @@ IdempotencyRecord:
 | `200 { authorized: true, authorization_code: <uuid> }` | 成功 | `AUTHORIZED` | null | false | 201 | — | — | `markCompleted` |
 | `200 { authorized: false, authorization_code: "" }` | 明确拒绝 | `DECLINED` | null（`PaymentResponse.gatewayErrorCode = null`） | false | 201 | — | — | `markCompleted` |
 | `200 { authorized: false, decline_code: insufficient_funds }` | 资金不足 | `DECLINED` | null（`PaymentResponse.gatewayErrorCode = null`；`INSUFFICIENT_FUNDS` 仅存在于 `ProcessorResult` 内部） | false | 201 | — | — | `markCompleted` |
-| `503 {}`（卡号尾数 0） | 不确定 | `UNKNOWN` | `PROCESSOR_UNCERTAIN` | true | 503 | `urn:gateway:error:processor-unavailable` | `Service Unavailable` | `markCompleted(UNKNOWN)` |
-| `400 { error_message }`（bank returned 4xx — means gateway's outbound request was malformed; downstream contract issue） | 下游契约问题 | `UNKNOWN` | `PROCESSOR_UNCERTAIN` | true | 503 | `urn:gateway:error:processor-unavailable` | `Service Unavailable` | `markCompleted(UNKNOWN)` |
+| `503 {}`（卡号尾数 0） | 不确定 | `UNKNOWN` | `PROCESSOR_UNCERTAIN` | true | 502 | `urn:gateway:error:processor-uncertain` | `Bad Gateway` | `markCompleted(UNKNOWN)` |
+| `400 { error_message }`（bank returned 4xx — means gateway's outbound request was malformed; downstream contract issue） | 下游契约问题 | `UNKNOWN` | `PROCESSOR_UNCERTAIN` | true | 502 | `urn:gateway:error:processor-uncertain` | `Bad Gateway` | `markCompleted(UNKNOWN)` |
 | 连接拒绝 / DNS 失败 | 确定未接触 | `UNKNOWN` | `PROCESSOR_UNAVAILABLE` | true | 503 | `urn:gateway:error:processor-unavailable` | `Service Unavailable` | `markCompleted(UNKNOWN)` |
-| 请求超时 | 不确定 | `UNKNOWN` | `PROCESSOR_TIMEOUT` | true | 503 | `urn:gateway:error:processor-unavailable` | `Service Unavailable` | `markCompleted(UNKNOWN)` |
-| 其他 5xx / 网关错误 | 不确定 | `UNKNOWN` | `PROCESSOR_UNCERTAIN` | true | 503 | `urn:gateway:error:processor-unavailable` | `Service Unavailable` | `markCompleted(UNKNOWN)` |
-| Gateway 内部异常 | 不确定 | `UNKNOWN` | `GATEWAY_INTERNAL_ERROR` | true | 503 | `urn:gateway:error:processor-unavailable` | `Service Unavailable` | `markCompleted(UNKNOWN)` |
+| 请求超时 | 不确定 | `UNKNOWN` | `PROCESSOR_TIMEOUT` | true | 504 | `urn:gateway:error:processor-timeout` | `Gateway Timeout` | `markCompleted(UNKNOWN)` |
+| 其他 5xx / 网关错误 | 不确定 | `UNKNOWN` | `PROCESSOR_UNCERTAIN` | true | 502 | `urn:gateway:error:processor-uncertain` | `Bad Gateway` | `markCompleted(UNKNOWN)` |
+| Gateway 内部异常 | 不确定 | `UNKNOWN` | `GATEWAY_INTERNAL_ERROR` | true | 500 | `urn:gateway:error:internal-error` | `Internal Server Error` | `markCompleted(UNKNOWN)` |
 | 无可用 processor 路由 | 业务拒绝 | `REJECTED` | `INVALID_REQUEST` | false | 400 | `urn:gateway:error:invalid-request` | `Bad Request` | `markCompleted(REJECTED)` |
 | OpenAPI `@Valid` 失败 | 请求格式错误 | — | `INVALID_REQUEST` | false | 400 | `urn:gateway:error:invalid-request` | `Bad Request` | 不进入 command service，不产生幂等记录 |
 | 业务校验失败（Luhn / 币种 / 过期） | 请求无效 | `REJECTED` | `INVALID_REQUEST` | false | 400 | `urn:gateway:error:invalid-request` | `Bad Request` | `markCompleted(REJECTED)` |
@@ -146,9 +146,12 @@ IdempotencyRecord:
 | 400 | `urn:gateway:error:invalid-request` | `INVALID_REQUEST` |
 | 409 | `urn:gateway:error:idempotency-in-progress` | `IDEMPOTENCY_IN_PROGRESS` |
 | 422 | `urn:gateway:error:idempotency-key-reused` | `IDEMPOTENCY_KEY_REUSED` |
-| 503 | `urn:gateway:error:processor-unavailable` | `PROCESSOR_UNAVAILABLE`、`PROCESSOR_TIMEOUT`、`PROCESSOR_UNCERTAIN`、`GATEWAY_INTERNAL_ERROR` |
+| 500 | `urn:gateway:error:internal-error` | `GATEWAY_INTERNAL_ERROR` |
+| 502 | `urn:gateway:error:processor-uncertain` | `PROCESSOR_UNCERTAIN` |
+| 503 | `urn:gateway:error:processor-unavailable` | `PROCESSOR_UNAVAILABLE` |
+| 504 | `urn:gateway:error:processor-timeout` | `PROCESSOR_TIMEOUT` |
 
-- **type**：HTTP 级别错误分类，与状态码一一对应，固定 4 个值。
+- **type**：HTTP 级别错误分类，与状态码一一对应，固定 7 个值（400/404 共用 invalid-request）。
 - **gatewayErrorCode**：业务级别错误代码，每个 type 下可有多个（1:N）。
 
 ### 3.3 REJECTED 与 UNKNOWN 的 HTTP 映射
@@ -158,21 +161,21 @@ IdempotencyRecord:
 | `REJECTED` | 本地/业务校验失败 | 400 | `urn:gateway:error:invalid-request` | `INVALID_REQUEST` |
 | `REJECTED` | 无可用 processor 路由 | 400 | `urn:gateway:error:invalid-request` | `INVALID_REQUEST` |
 | `UNKNOWN` | `PROCESSOR_UNAVAILABLE`（连接拒绝） | 503 | `urn:gateway:error:processor-unavailable` | `PROCESSOR_UNAVAILABLE` |
-| `UNKNOWN` | `PROCESSOR_TIMEOUT` | 503 | `urn:gateway:error:processor-unavailable` | `PROCESSOR_TIMEOUT` |
-| `UNKNOWN` | `PROCESSOR_UNCERTAIN` | 503 | `urn:gateway:error:processor-unavailable` | `PROCESSOR_UNCERTAIN` |
-| `UNKNOWN` | `GATEWAY_INTERNAL_ERROR` | 503 | `urn:gateway:error:processor-unavailable` | `GATEWAY_INTERNAL_ERROR` |
+| `UNKNOWN` | `PROCESSOR_TIMEOUT` | 504 | `urn:gateway:error:processor-timeout` | `PROCESSOR_TIMEOUT` |
+| `UNKNOWN` | `PROCESSOR_UNCERTAIN` | 502 | `urn:gateway:error:processor-uncertain` | `PROCESSOR_UNCERTAIN` |
+| `UNKNOWN` | `GATEWAY_INTERNAL_ERROR` | 500 | `urn:gateway:error:internal-error` | `GATEWAY_INTERNAL_ERROR` |
 
 ### 3.4 错误响应安全硬约束
 
 - `ProblemDetails` 中：
-  - `type` 只使用 4 个固定 URN。
-  - `title` 只使用固定短语：400 → `Bad Request`，409 → `Conflict`，422 → `Unprocessable Entity`，503 → `Service Unavailable`。
+  - `type` 只使用固定 URN（invalid-request / idempotency-in-progress / idempotency-key-reused / internal-error / processor-uncertain / processor-unavailable / processor-timeout）。
+  - `title` 只使用固定短语：400 → `Bad Request`，404 → `Not Found`，409 → `Conflict`，422 → `Unprocessable Entity`，500 → `Internal Server Error`，502 → `Bad Gateway`，503 → `Service Unavailable`，504 → `Gateway Timeout`。
   - **禁止** `detail` 字段。
   - **禁止** `instance` 字段（防止任意 URI 成为自由文本通道）。
   - **禁止**返回 `exception.getMessage()`、堆栈、下游 `error_message`。
   - **禁止**包含 `cardNumber`、`cvv` 或任何 PCI 字段。
 - bank simulator 返回 4xx 不得映射为 INVALID_REQUEST。INVALID_REQUEST 是 gateway 自身校验失败的结果，不是下游返回的错误。
-- **已知限制**：`ProblemDetails.type` 枚举只有 4 个 URN，无 404 专用值。404（PAYMENT_NOT_FOUND）复用 `urn:gateway:error:invalid-request` 作为 type，但 `gatewayErrorCode=PAYMENT_NOT_FOUND` 精确标识。客户端应通过 `gatewayErrorCode` 而非 `type` 区分 404。Phase 3 补充 `urn:gateway:error:payment-not-found` 到 YAML 并移除该复用。
+- **已知限制**：`ProblemDetails.type` 枚举无 404 专用值。404（PAYMENT_NOT_FOUND）复用 `urn:gateway:error:invalid-request` 作为 type，但 `gatewayErrorCode=PAYMENT_NOT_FOUND` 精确标识。客户端应通过 `gatewayErrorCode` 而非 `type` 区分 404。Phase 3 补充 `urn:gateway:error:payment-not-found` 到 YAML 并移除该复用。
 
 ### 3.5 REJECTED 的持久化语义
 
@@ -564,29 +567,37 @@ this would force service to depend on the transport representation.
 
 ### 9.3 Controller 测试补充断言
 
-- 400 / 409 / 422 / 503 每条错误响应：
+- 400 / 404 / 409 / 422 / 500 / 502 / 503 / 504 每条错误响应：
   - 断言 JSON 不包含 `cardNumber`、`cvv`。
   - 断言不包含 `error_message`、`stackTrace`、`detail`、`instance`。
   - 断言包含正确的 `gatewayErrorCode` 与 `retryable`。
   - 断言 `type` 为对应固定 URN：
     - 400 → `urn:gateway:error:invalid-request`
+    - 404 → `urn:gateway:error:invalid-request`（复用，`gatewayErrorCode=PAYMENT_NOT_FOUND`）
     - 409 → `urn:gateway:error:idempotency-in-progress`
     - 422 → `urn:gateway:error:idempotency-key-reused`
+    - 500 → `urn:gateway:error:internal-error`
+    - 502 → `urn:gateway:error:processor-uncertain`
     - 503 → `urn:gateway:error:processor-unavailable`
+    - 504 → `urn:gateway:error:processor-timeout`
   - 断言 `title` 为固定短语：
     - 400 → `Bad Request`
+    - 404 → `Not Found`
     - 409 → `Conflict`
     - 422 → `Unprocessable Entity`
+    - 500 → `Internal Server Error`
+    - 502 → `Bad Gateway`
     - 503 → `Service Unavailable`
+    - 504 → `Gateway Timeout`
 
 ### 9.4 IT 场景
 
 - 201：AUTHORIZED / DECLINED。
-- 400 / 404 / 409 / 422 / 503。
+- 400 / 404 / 409 / 422 / 500 / 502 / 503 / 504。
 
 ### 9.5 E2E 场景
 
-- 尾数 1 → AUTHORIZED，2 → DECLINED，0 → UNKNOWN（`PROCESSOR_UNCERTAIN`）。
+- 尾数 1 → AUTHORIZED，2 → DECLINED，0 → `UNKNOWN`（`PROCESSOR_UNCERTAIN`）→ **502**。
 - 缺字段 → 400。
 - 连接关闭 → 503 `PROCESSOR_UNAVAILABLE`，domain status 为 `UNKNOWN`。
 - 幂等重试：AUTHORIZED 返回首次；UNKNOWN（含 `PROCESSOR_UNAVAILABLE`）返回首次，不重入。

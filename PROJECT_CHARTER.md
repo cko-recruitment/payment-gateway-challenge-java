@@ -99,7 +99,7 @@
 | 层 | 覆盖要求 | 明确禁止 |
 |---|---|---|
 | **UT** | 核心 service（`PaymentCommandService`、`IdempotencyService`、`PaymentRequestValidator`、`ProcessorInvoker`）**line coverage ≥ 90%**；bundle ≥ 80%；每个 public 方法至少有 1 正向 + 1 反向 | **不连接 bank simulator**，不启 Spring 上下文；全部依赖通过 mock 注入 |
-| **IT** | `@WebMvcTest` 覆盖所有 HTTP 状态码路径（200 / 201 / 400 / 404 / 409 / 422 / 503）；`@SpringBootTest` 覆盖写路径编排（mock processor） | **不连接 bank simulator**；用 `@MockBean` 或 `@TestConfiguration` 替换 `PaymentProcessor` |
+| **IT** | `@WebMvcTest` 覆盖所有 HTTP 状态码路径（200 / 201 / 400 / 404 / 409 / 422 / 500 / 502 / 503 / 504）；`@SpringBootTest` 覆盖写路径编排（mock processor） | **不连接 bank simulator**；用 `@MockBean` 或 `@TestConfiguration` 替换 `PaymentProcessor` |
 | **E2E** | 每条主路径一条（奇数 / 偶数 / 0 / 缺字段 / 连接失败）+ 幂等重试一条 | **只有这一层允许连 simulator**；通过 `@Tag("e2e")` 隔离；默认 `mvn verify` 不执行 |
 
 **UT 必须覆盖的边界与 error 分支清单**（切片的测试点从这里取）：
@@ -244,7 +244,7 @@ PaymentResponse:
       format: date-time
 ```
 
-Response `400` / `409` / `422` / `503` 全部使用 **RFC 7807 Problem Details**，包含 `gatewayErrorCode` 与 `retryable`。
+Response `400` / `404` / `409` / `422` / `500` / `502` / `503` / `504` 全部使用 **RFC 7807 Problem Details**，包含 `gatewayErrorCode` 与 `retryable`。
 
 **Response schema 中不存在 `cardNumber` 与 `cvv`。**
 
