@@ -1,0 +1,208 @@
+openapi: 3.0.3
+info:
+  title: Payment Gateway API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8090
+
+paths:
+  /payments:
+    post:
+      operationId: postPayment
+      summary: Authorize a payment
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional idempotency key. When present, full idempotency semantics apply.
+          schema:
+            type: string
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+      responses:
+        '201':
+          description: Payment processed with a terminal payment status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: Idempotency conflict, payment is pending.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: Idempotency key reused with different request fingerprint.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: Processor unavailable or service unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+  /payments/{id}:
+    get:
+      operationId: getPayment
+      summary: Retrieve a payment by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Payment found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '404':
+          description: Payment not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+components:
+  schemas:
+    PaymentRequest:
+      type: object
+      required: [merchantAccount, amount, currency, source]
+      properties:
+        referenceId:
+          type: string
+          maxLength: 64
+          description: Merchant-side business reference. Required for dedup clarity.
+        merchantAccount:
+          type: string
+          description: Acquiring account identifier used for routing.
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000
+          description: >
+            Amount in the minor currency unit of `currency`
+            (e.g. USD cents, JPY yen, KWD fils).
+            The upper bound is a business limit, not a type limit.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 currency code.
+        source:
+          $ref: '#/components/schemas/PaymentSource'
+
+    PaymentSource:
+      type: object
+      required: [type, cardNumber, cvv, expiryMonth, expiryYear]
+      properties:
+        type:
+          type: string
+          enum: [card]
+        cardNumber:
+          type: string
+          pattern: '^[0-9]{14,19}$'
+          description: PCI-restricted. Visible only to the processor adapter.
+        cvv:
+          type: string
+          pattern: '^[0-9]{3,4}$'
+          description: PCI-restricted. Used only in the processor adapter and never persisted.
+        expiryMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        expiryYear:
+          type: integer
+          minimum: 2000
+          maximum: 2099
+
+    PaymentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [AUTHORIZED, DECLINED, REJECTED, UNKNOWN]
+        gatewayErrorCode:
+          type: string
+          nullable: true
+          description: Present only when status is REJECTED or UNKNOWN.
+        retryable:
+          type: boolean
+        cardNumberLastFour:
+          type: string
+        expiryMonth:
+          type: integer
+        expiryYear:
+          type: integer
+        currency:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        referenceId:
+          type: string
+          nullable: true
+        merchantAccount:
+          type: string
+        authorizationCode:
+          type: string
+          nullable: true
+          description: >
+            Present only when status is AUTHORIZED.
+            This is the acquirer's authorization reference, not PCI data.
+            It must not be used as a metric tag or log correlation key.
+        createdAt:
+          type: string
+          format: date-time
+
+    ProblemDetails:
+      type: object
+      required: [type, title, status, gatewayErrorCode, retryable]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:gateway:error:invalid-request
+            - urn:gateway:error:idempotency-in-progress
+            - urn:gateway:error:idempotency-key-reused
+            - urn:gateway:error:processor-unavailable
+          description: >
+            Fixed URN representing the HTTP-level error category.
+            One-to-one with HTTP status code.
+        title:
+          type: string
+          description: >
+            Fixed human-readable title corresponding to the status code.
+            Must be one of: Bad Request, Conflict, Unprocessable Entity, Service Unavailable.
+        status:
+          type: integer
+        gatewayErrorCode:
+          type: string
+          description: >
+            Business-level error code. Multiple gatewayErrorCode values may map to the same type URN (1:N).
+        retryable:
+          type: boolean
+        instance:
+          type: string
+          format: uri
