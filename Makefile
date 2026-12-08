@@ -1,12 +1,24 @@
-.PHONY: build test verify run e2e docker-build docker-up docker-down docs clean verify-gate security
+.PHONY: build test test-all test-unit test-integration test-arch verify run e2e docker-build docker-up docker-down clean verify-gate security
 
 build:        ## Compile, including contract generation
 	mvn -B clean compile
 
-test:         ## Unit and web-layer tests (no simulator)
+test:         ## Alias for test-all (the whole suite, no simulator)
 	mvn -B test
 
-verify:       ## Full build: tests, jar and both HTML docs (no simulator)
+test-all:     ## Whole suite: unit + web layer + integration + architecture (no simulator)
+	mvn -B test
+
+test-unit:    ## Fast feedback: unit tests only (no Spring context, no MockMvc, no simulator)
+	mvn -B test -Dtest="*Test,!*IntegrationTest,!*ControllerTest,!*E2ETest"
+
+test-integration: ## Web layer (@WebMvcTest) and full-context integration tests
+	mvn -B test -Dtest="*ControllerTest,*IntegrationTest"
+
+test-arch:    ## Architecture rules only (PCI isolation, read-path isolation)
+	mvn -B test -Dtest="ArchitectureTest"
+
+verify:       ## Full build: compile, tests, jar (no simulator, no HTML generation)
 	mvn -B verify
 
 verify-gate:  ## Release gate: full build + JaCoCo coverage + OWASP scan
@@ -31,9 +43,6 @@ docker-up:    ## Start gateway and simulator
 
 docker-down:  ## Stop everything
 	docker compose down
-
-docs:         ## Generate design.html and api.html only
-	mvn -B prepare-package
 
 clean:        ## Remove build output
 	mvn -B clean

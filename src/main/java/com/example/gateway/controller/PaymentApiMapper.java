@@ -56,13 +56,15 @@ public class PaymentApiMapper {
     }
 
     /**
-     * Status decision table: 201 with a body for the two definite outcomes, and the gateway
-     * exceptions (400 / 503) for the two gateway-owned ones.
+     * Status decision table: 201 with a body for the two definite outcomes, and a gateway exception
+     * for the two gateway-owned ones. The exception handler resolves an UNKNOWN outcome to
+     * 500 / 502 / 503 / 504 from its {@link GatewayErrorCode} (internal error, uncertain,
+     * unavailable, timeout), so this method never decides a 5xx status itself.
      *
      * @param payment terminal payment aggregate
      * @return 201 carrying the representation for AUTHORIZED and DECLINED
-     * @throws InvalidRequestException   when the gateway rejected the request (REJECTED → 400)
-     * @throws UncertainOutcomeException when the outcome is unknown (UNKNOWN → 503)
+     * @throws InvalidRequestException   when the gateway rejected the request (400)
+     * @throws UncertainOutcomeException when the outcome is unknown (500 / 502 / 503 / 504)
      */
     public ResponseEntity<PaymentResponse> toHttpResponse(Payment payment) {
         return switch (payment.status()) {

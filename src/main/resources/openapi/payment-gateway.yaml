@@ -49,8 +49,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: >
+            Gateway internal error (UNKNOWN, retryable=true).
+            The gateway failed while handling the payment and cannot know whether the
+            downstream processed it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '502':
+          description: >
+            Bad gateway (UNKNOWN, retryable=true). The downstream returned a 5xx or an
+            otherwise uncertain answer, so the outcome cannot be established.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '503':
-          description: Processor unavailable or service unavailable.
+          description: >
+            Processor unavailable (UNKNOWN, retryable=true). The downstream was never
+            reached: connection refused or DNS failure.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '504':
+          description: >
+            Gateway timeout (UNKNOWN, retryable=true). The downstream did not answer in
+            time, so it may or may not have processed the payment.
           content:
             application/problem+json:
               schema:
@@ -186,7 +213,10 @@ components:
             - urn:gateway:error:invalid-request
             - urn:gateway:error:idempotency-in-progress
             - urn:gateway:error:idempotency-key-reused
+            - urn:gateway:error:internal-error
+            - urn:gateway:error:processor-uncertain
             - urn:gateway:error:processor-unavailable
+            - urn:gateway:error:processor-timeout
           description: >
             Fixed URN representing the HTTP-level error category.
             One-to-one with HTTP status code.
@@ -194,7 +224,8 @@ components:
           type: string
           description: >
             Fixed human-readable title corresponding to the status code.
-            Must be one of: Bad Request, Conflict, Unprocessable Entity, Service Unavailable.
+            Must be one of: Bad Request, Conflict, Unprocessable Entity, Not Found,
+            Internal Server Error, Bad Gateway, Service Unavailable, Gateway Timeout.
         status:
           type: integer
         gatewayErrorCode:

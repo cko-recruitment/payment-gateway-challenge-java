@@ -350,6 +350,60 @@ class PaymentControllerTest {
         assertThat(keyCaptor.getValue()).isNotBlank();
     }
 
+    @Test
+    void postPaymentReturns504ProcessorTimeout() throws Exception {
+        given(commandService.process(any(), any())).willReturn(
+                payment(PaymentStatus.UNKNOWN, GatewayErrorCode.PROCESSOR_TIMEOUT, true, null));
+
+        mockMvc.perform(post("/payments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", KEY)
+                        .content(REQUEST_BODY))
+                .andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.type").value("urn:gateway:error:processor-timeout"))
+                .andExpect(jsonPath("$.title").value("Gateway Timeout"))
+                .andExpect(jsonPath("$.status").value(504))
+                .andExpect(jsonPath("$.gatewayErrorCode").value("PROCESSOR_TIMEOUT"))
+                .andExpect(jsonPath("$.retryable").value(true))
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
+    void postPaymentReturns502ProcessorUncertain() throws Exception {
+        given(commandService.process(any(), any())).willReturn(
+                payment(PaymentStatus.UNKNOWN, GatewayErrorCode.PROCESSOR_UNCERTAIN, true, null));
+
+        mockMvc.perform(post("/payments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", KEY)
+                        .content(REQUEST_BODY))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.type").value("urn:gateway:error:processor-uncertain"))
+                .andExpect(jsonPath("$.title").value("Bad Gateway"))
+                .andExpect(jsonPath("$.status").value(502))
+                .andExpect(jsonPath("$.gatewayErrorCode").value("PROCESSOR_UNCERTAIN"))
+                .andExpect(jsonPath("$.retryable").value(true))
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
+    void postPaymentReturns500GatewayInternalError() throws Exception {
+        given(commandService.process(any(), any())).willReturn(
+                payment(PaymentStatus.UNKNOWN, GatewayErrorCode.GATEWAY_INTERNAL_ERROR, true, null));
+
+        mockMvc.perform(post("/payments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", KEY)
+                        .content(REQUEST_BODY))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.type").value("urn:gateway:error:internal-error"))
+                .andExpect(jsonPath("$.title").value("Internal Server Error"))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.gatewayErrorCode").value("GATEWAY_INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.retryable").value(true))
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
     private static Payment payment(PaymentStatus status, GatewayErrorCode gatewayErrorCode,
                                    boolean retryable, String authorizationCode) {
         return new Payment(PAYMENT_ID, status, gatewayErrorCode, retryable, "4242", 12, 2030,

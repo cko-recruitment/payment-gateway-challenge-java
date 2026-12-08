@@ -85,14 +85,15 @@ class PaymentE2ETest {
     void unknownWhenCardSuffixIsZero() throws Exception {
         ResponseEntity<String> response = postPayment(paymentBody(ZERO_CARD), uniqueKey());
 
-        // A card ending in 0 makes the simulator answer 503: the outcome is UNKNOWN, which the API
-        // expresses as a 503 problem response - the domain status is not in the body.
-        assertThat(response.getStatusCode().value()).isEqualTo(503);
+        // A card ending in 0 makes the simulator answer 503: the gateway maps that to
+        // PROCESSOR_UNCERTAIN, which the API expresses as 502 Bad Gateway (the domain status is
+        // never in the body).
+        assertThat(response.getStatusCode().value()).isEqualTo(502);
         assertThat(response.getHeaders().getContentType().toString()).contains("application/problem+json");
         JsonNode problem = json(response);
-        assertThat(problem.path("status").asInt()).isEqualTo(503);
-        assertThat(problem.path("type").asText()).isEqualTo("urn:gateway:error:processor-unavailable");
-        assertThat(problem.path("title").asText()).isEqualTo("Service Unavailable");
+        assertThat(problem.path("status").asInt()).isEqualTo(502);
+        assertThat(problem.path("type").asText()).isEqualTo("urn:gateway:error:processor-uncertain");
+        assertThat(problem.path("title").asText()).isEqualTo("Bad Gateway");
         assertThat(problem.path("gatewayErrorCode").asText()).isEqualTo("PROCESSOR_UNCERTAIN");
         assertThat(problem.path("retryable").asBoolean()).isTrue();
         assertNoCardDataInProblem(response);

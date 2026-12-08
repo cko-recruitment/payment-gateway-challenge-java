@@ -12,9 +12,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
  * HTTP-level observability: request counter, request timer and the correlation id.
  *
  * <p>Lives in the web layer on purpose. {@code afterCompletion} sees the <em>final</em> status code,
- * so 201 / 400 / 409 / 422 / 503 are tagged correctly. An AOP advice around the controller cannot do
- * this: it returns before {@code @ControllerAdvice} maps an exception, which is why the previous
- * aspect mislabelled every problem response as {@code 500}.
+ * so 201 / 400 / 409 / 422 / 500 / 502 / 503 / 504 are tagged correctly. An AOP advice around the
+ * controller cannot do this: it returns before {@code @ControllerAdvice} maps an exception, which is
+ * why a previous aspect mislabelled every problem response as a fixed status.
  *
  * <p>INV-1: nothing here reads the request or response body, so no card data can be captured.
  */
