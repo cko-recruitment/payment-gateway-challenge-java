@@ -23,7 +23,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * End-to-end tests: real HTTP into this application, real {@code BankSimulatorAdapter}, real bank
  * simulator (docker compose service {@code bank_simulator} on {@code localhost:8080}).
  *
- * <p>Charter 4.2: this is the only layer allowed to touch the simulator. The class is tagged
+ * <p>This is the only layer allowed to touch the simulator. The class is tagged
  * {@code @Tag("e2e")}; default surefire excludes that tag and {@code make e2e} selects it with
  * {@code -Pe2e}.
  *
@@ -86,7 +86,7 @@ class PaymentE2ETest {
         ResponseEntity<String> response = postPayment(paymentBody(ZERO_CARD), uniqueKey());
 
         // A card ending in 0 makes the simulator answer 503: the outcome is UNKNOWN, which the API
-        // expresses as a 503 problem response (SPEC 3.3) - the domain status is not in the body.
+        // expresses as a 503 problem response - the domain status is not in the body.
         assertThat(response.getStatusCode().value()).isEqualTo(503);
         assertThat(response.getHeaders().getContentType().toString()).contains("application/problem+json");
         JsonNode problem = json(response);

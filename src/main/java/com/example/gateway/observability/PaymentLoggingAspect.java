@@ -11,7 +11,7 @@ import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 /**
- * Emits exactly one structured log line per processed payment (SPEC 11.1).
+ * Emits exactly one structured log line per processed payment.
  *
  * <p>Lives in the service layer because that is where the terminal {@link Payment} exists; HTTP
  * facts (method, status, latency) are the interceptor's job. The line is built from

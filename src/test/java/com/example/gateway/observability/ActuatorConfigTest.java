@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 /**
- * Actuator surface convergence (SPEC 11.1): only {@code health} and {@code prometheus} are exposed,
+ * Actuator surface convergence: only {@code health} and {@code prometheus} are exposed,
  * {@code env} and {@code heapdump} are closed.
  *
  * <p>Full context on a random port: this is the one test that proves the management block in

@@ -10,7 +10,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * Business-rule validation that OpenAPI cannot express (Charter section 9).
+ * Business-rule validation that OpenAPI cannot express .
  *
  * <p>Pure function: no I/O, no clock injection, no persistence. Amount bounds are *not* checked
  * here — {@code minimum}/{@code maximum} on the OpenAPI schema already cover them.

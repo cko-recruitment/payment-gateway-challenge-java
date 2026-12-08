@@ -9,7 +9,7 @@ server:
 bank:
   merchant-accounts: merchant-a
 
-# Observability surface (SPEC 11.1): only the endpoints an operator needs are reachable.
+# Observability surface: only the endpoints an operator needs are reachable.
 # `env` and `heapdump` are closed: env can echo configuration, heapdump dumps the whole heap -
 # neither belongs on a payment gateway's HTTP surface.
 management:

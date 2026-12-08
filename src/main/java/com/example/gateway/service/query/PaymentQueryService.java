@@ -9,12 +9,12 @@ import org.springframework.stereotype.Service;
 /**
  * Read-path service: look a payment up by id, nothing else.
  *
- * <p>INV-4 / Charter 8.5: depends on {@link PaymentRepository} only - no processor, no
+ * <p>INV-4: depends on {@link PaymentRepository} only - no processor, no
  * idempotency, no routing - so write-path changes can never leak into reads. The isolation is
  * enforced structurally by {@code ArchitectureTest}.
  *
  * <p>Returns the domain aggregate, not the transport DTO: {@code Payment -> PaymentResponse} is the
- * controller's job (SPEC section 7, decision D2).
+ * controller's job; the service never learns the transport DTO.
  */
 @Service
 public class PaymentQueryService {

@@ -37,10 +37,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class IdempotencyService {
 
-    /** PENDING slots are swept after this window (SPEC 2.5). */
+    /** PENDING slots are swept after this window. */
     private static final Duration PENDING_TTL = Duration.ofMinutes(5);
 
-    /** COMPLETED slots carrying a definite status are kept for a day (SPEC 2.5). */
+    /** COMPLETED slots carrying a definite status are kept for a day. */
     private static final Duration COMPLETED_TTL = Duration.ofHours(24);
 
     private static final Logger LOG = LoggerFactory.getLogger(IdempotencyService.class);
@@ -66,7 +66,7 @@ public class IdempotencyService {
     }
 
     /**
-     * SHA-256 hex over the canonical request string defined in SPEC 2.2.
+     * SHA-256 hex over the canonical request string: the eight fields below, trimmed and joined.
      *
      * <p>INV-1: there is intentionally no {@code cvv} and no full {@code cardNumber} parameter -
      * CVV is SAD and must never enter a persisted value, and last-four plus expiry already identify
@@ -113,7 +113,7 @@ public class IdempotencyService {
         IdempotencyRecord slot = existing.get();
         if (slot.state() == IdempotencyRecord.State.PENDING) {
             // State is checked before the fingerprint: an in-flight request has no final result to
-            // compare against, and SPEC 2.4 makes PENDING a 409 regardless of the payload.
+            // compare against, and a PENDING slot is always a 409 regardless of the payload.
             throw new IdempotencyConflictException();
         }
         if (!slot.fingerprint().equals(fingerprint)) {

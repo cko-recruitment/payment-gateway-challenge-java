@@ -9,7 +9,7 @@ import java.util.UUID;
  *
  * <p>Read/write separation lives in the service layer
  * ({@code PaymentCommandService} vs {@code PaymentQueryService}); the repository deliberately
- * exposes both operations so no duplicate storage abstraction is needed (Charter 8.3).
+ * exposes both operations so no duplicate storage abstraction is needed .
  *
  * <p>PCI-FORBIDDEN: implementations must never persist raw PAN or CVV.
  */

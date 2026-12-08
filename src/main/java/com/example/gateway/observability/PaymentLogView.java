@@ -6,7 +6,7 @@ import com.example.gateway.domain.PaymentStatus;
 import java.util.UUID;
 
 /**
- * Whitelisted, PCI-free projection of a payment for structured logging (SPEC 11.1).
+ * Whitelisted, PCI-free projection of a payment for structured logging.
  *
  * <p>INV-1: this type is the allowlist. It cannot hold a PAN or a CVV because it has no such
  * component, and it deliberately cannot accept a {@code PaymentRequest} or {@code PaymentResponse}

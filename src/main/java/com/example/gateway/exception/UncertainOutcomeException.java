@@ -7,7 +7,7 @@ import java.util.Objects;
  * The gateway could not establish a business conclusion about the payment.
  *
  * <p>Maps to {@code UNKNOWN} plus the carried {@link GatewayErrorCode} and HTTP {@code 503}
- * (SPEC 3.3). Which of the four codes applies is decided where the failure is detected
+ *. Which of the four codes applies is decided where the failure is detected
  * (adapter / invoker), never in the web layer (INV-3).
  */
 public class UncertainOutcomeException extends RuntimeException {

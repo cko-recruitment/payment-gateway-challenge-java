@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 /**
  * In-memory {@link PaymentRepository}.
  *
- * <p>Charter section 2 excludes a real database; a {@link ConcurrentHashMap} is enough to prove
+ * <p>A real database is deliberately out of scope; a {@link ConcurrentHashMap} is enough to prove
  * the domain logic. Production would replace this with a unique-constraint-backed table.
  *
  * <p>PCI-FORBIDDEN: only {@link Payment}, which cannot carry a PAN or CVV, is stored here.

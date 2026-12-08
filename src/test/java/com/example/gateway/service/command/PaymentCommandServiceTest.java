@@ -35,7 +35,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Unit tests for the write-path orchestration order (Charter 8.4).
+ * Unit tests for the write-path orchestration order.
  *
  * <p>Every collaborator is mocked: no Spring context, no simulator, no real store. The assertions
  * are about <em>ordering</em> and about which terminal response reaches
@@ -205,7 +205,7 @@ class PaymentCommandServiceTest {
 
         service().process(request, KEY);
 
-        // SPEC 11.1: the outcome counter and the idempotency counter must both move on a normal
+        // The outcome counter and the idempotency counter must both move on a normal
         // authorized request - this is the wiring that PaymentMetricsTest (isolated) cannot prove.
         assertThat(meterRegistry.get("payment.outcome").tag("status", "AUTHORIZED").counter().count())
                 .isEqualTo(1.0);

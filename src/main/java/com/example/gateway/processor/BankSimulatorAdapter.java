@@ -56,7 +56,7 @@ public class BankSimulatorAdapter implements PaymentProcessor {
             return mapSuccessfulCall(response.getBody());
         } catch (HttpStatusCodeException httpFailure) {
             // Error statuses are mapped here, not in ProcessorInvoker: a 5xx is a *result*, only
-            // transport failures are exceptions (SPEC section 6).
+            // transport failures are exceptions.
             return mapErrorStatus(httpFailure.getStatusCode());
         } catch (ResourceAccessException transportFailure) {
             return mapTransportFailure(transportFailure);
@@ -90,17 +90,17 @@ public class BankSimulatorAdapter implements PaymentProcessor {
 
     private ProcessorResult mapErrorStatus(HttpStatusCode status) {
         if (status.is4xxClientError()) {
-            // SPEC section 6 forbids REJECTED inside ProcessorResult and the processor package must
+            // REJECTED must never appear inside ProcessorResult and the processor package must
             // stay free of gateway-owned statuses. Local validation (Luhn / currency / expiry)
             // already short-circuits invalid requests, so a bank-side 4xx means the gateway's own
             // outbound call was malformed - a downstream contract issue, never a merchant request
-            // error (SPEC 3.1 and 3.4). We cannot reach a business conclusion about this payment,
+            // error. We cannot reach a business conclusion about this payment,
             // which is exactly what UNKNOWN / PROCESSOR_UNCERTAIN expresses.
             LOG.debug("Bank simulator rejected the request with status {}", status.value());
             return unknown(GatewayErrorCode.PROCESSOR_UNCERTAIN);
         }
         // 503 (card suffix 0), other 5xx and gateway errors: the downstream may or may not have
-        // booked the payment, so the outcome is uncertain (SPEC section 3.1).
+        // booked the payment, so the outcome is uncertain (INV-5).
         LOG.debug("Bank simulator failed with status {}", status.value());
         return unknown(GatewayErrorCode.PROCESSOR_UNCERTAIN);
     }
@@ -112,7 +112,7 @@ public class BankSimulatorAdapter implements PaymentProcessor {
             return unknown(GatewayErrorCode.PROCESSOR_TIMEOUT);
         }
         if (cause instanceof ConnectException || cause instanceof UnknownHostException) {
-            // Definitely never reached the downstream, still UNKNOWN per INV-5 (SPEC 2.4).
+            // Definitely never reached the downstream, still UNKNOWN per INV-5.
             return unknown(GatewayErrorCode.PROCESSOR_UNAVAILABLE);
         }
         return unknown(GatewayErrorCode.PROCESSOR_UNAVAILABLE);

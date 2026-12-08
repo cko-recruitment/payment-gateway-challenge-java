@@ -22,7 +22,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
 /**
- * Unit tests for the bank simulator mapping table (SPEC section 3.1).
+ * Unit tests for the bank simulator mapping table (INV-5).
  *
  * <p>No Spring context and no live simulator: all traffic is served by
  * {@link MockRestServiceServer}.
@@ -126,7 +126,7 @@ class BankSimulatorAdapterTest {
     void unknownUncertainWhenBankReturns4xx() {
         // A bank 4xx means the *gateway's* outbound request was malformed - a downstream contract
         // issue, not a merchant request error - so the merchant must see a service problem (503),
-        // never INVALID_REQUEST (SPEC 3.1, SPEC 3.4 and SPEC 6).
+        // never INVALID_REQUEST.
         server.expect(requestTo(PAYMENTS_URL))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                         .contentType(MediaType.APPLICATION_JSON)

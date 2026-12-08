@@ -3,7 +3,7 @@ package com.example.gateway.exception;
 import com.example.gateway.domain.GatewayErrorCode;
 
 /**
- * Root of the two idempotency outcomes that are HTTP errors (SPEC 2.4).
+ * Root of the two idempotency outcomes that are HTTP errors.
  *
  * <p>INV-3: carries the gateway's own {@link GatewayErrorCode} so the web layer can render it
  * without knowing anything about the idempotency implementation.

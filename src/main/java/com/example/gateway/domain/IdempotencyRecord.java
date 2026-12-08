@@ -12,7 +12,7 @@ import java.time.Instant;
  * the full PAN and the CVV, so this record is PCI-free by construction.
  *
  * @param key            the raw idempotency key supplied by the client
- * @param fingerprint    SHA-256 hex of the canonical request fields (SPEC 2.2)
+ * @param fingerprint    SHA-256 hex of the canonical request fields
  * @param state          PENDING while in flight, COMPLETED once a response exists
  * @param storedResponse first and only response for this key, null while PENDING
  * @param createdAt      creation timestamp

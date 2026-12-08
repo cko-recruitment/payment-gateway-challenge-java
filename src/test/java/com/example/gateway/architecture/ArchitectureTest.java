@@ -69,7 +69,7 @@ class ArchitectureTest {
                     }
                 };
 
-        // Deliberately scoped to ..domain..: SPEC 4 and SPEC 7 require the PCI-bearing request DTO
+        // Deliberately scoped to ..domain..: the write path requires the PCI-bearing request DTO
         // to be passed *through* PaymentCommandService and read by PaymentRequestValidator. Extending
         // this dependency rule to ..service.. would contradict the documented write path, so the
         // service layer is guarded by the field-declaration rule above instead.
@@ -82,7 +82,7 @@ class ArchitectureTest {
 
     @Test
     void queryServiceMustNotDependOnProcessorIdempotencyOrRouting() {
-        // Charter 8.5: the read path must not pull in write-path collaborators. This rule is the
+        // The read path must not pull in write-path collaborators. This rule is the
         // structural counterpart of "PaymentQueryService takes PaymentRepository only"; a future
         // refactor that starts calling the processor from the read path fails here, not in review.
         ArchRule queryPathIsIsolated = noClasses()
@@ -98,10 +98,9 @@ class ArchitectureTest {
 
     @Test
     void queryServiceMustNotCallPaymentRepositorySave() {
-        // Rule is declared now and becomes substantive in Slice 9, when PaymentQueryService exists.
-        // allowEmptyShould(true) is required (not a weakening): ArchUnit otherwise fails the rule while
-        // the ..service.query.. candidate set is legitimately empty - SLICES.md Slice 2 states the rule
-        // passes here *because* it matches nothing, and starts enforcing the moment Slice 9 lands.
+        // The read path exists, so this rule is substantive. allowEmptyShould(true) keeps ArchUnit
+        // from failing the rule if the package is ever empty again ("no candidates" is otherwise
+        // an error); it binds again as soon as a class lands in ..service.query...
         ArchRule queryPathIsReadOnly = noClasses()
                 .that().resideInAPackage("..service.query..")
                 .should().callMethod(PaymentRepository.class, "save", Payment.class)

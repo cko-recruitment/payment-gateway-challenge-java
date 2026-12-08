@@ -31,7 +31,7 @@
     </properties>
 
     <dependencies>
-        <!-- Charter section 4 whitelist -->
+        <!-- Dependency whitelist: only what this challenge actually needs. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -61,9 +61,8 @@
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
         </dependency>
-        <!-- Slice 11: @Aspect support for ApiObservabilityAspect (method/status timer + MDC
-             correlationId). Approved deviation: adds AspectJ weaving annotations, no proxy magic
-             beyond Spring AOP. -->
+        <!-- @Aspect support for the service-layer payment logging aspect: AspectJ weaving
+             annotations on top of Spring AOP, nothing more. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
@@ -75,7 +74,7 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Slice 2: only allowed pom.xml change (architecture rules) -->
+        <!-- Architecture rules (ArchUnit) enforcing the layered model and PCI isolation. -->
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>
@@ -137,8 +136,8 @@
             </plugin>
 
             <!-- 2) JaCoCo: agent + report always run (jacoco.exec / target/site/jacoco).
-                     The coverage GATE (bundle LINE >= 0.80) is DoD-only and lives in the
-                     coverage-gate profile, so Phase 2 keeps `mvn verify` as a fast signal. -->
+                     The 0.80 LINE gate is a release gate and lives in the
+                     coverage-gate profile, so the default build stays a fast signal. -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
@@ -162,7 +161,7 @@
 
             <!-- 3) OWASP dependency-check: declared here so the configuration (CVSS threshold +
                      NVD API key) is shared, but the `check` execution is bound only in the
-                     coverage-gate profile - it is a Phase 3 DoD gate, not a per-slice gate. -->
+                     coverage-gate profile - it is a release gate, not part of the everyday build. -->
             <plugin>
                 <groupId>org.owasp</groupId>
                 <artifactId>dependency-check-maven</artifactId>
@@ -174,7 +173,7 @@
             </plugin>
 
             <!-- 4) Redoc bundle to target/docs/api.html, straight from the contract-first YAML.
-                     Contract-First (SPEC section 5): src/main/resources/openapi/payment-gateway.yaml is the
+                     Contract-First: src/main/resources/openapi/payment-gateway.yaml is the
                      single source of truth, so the docs must be rendered from that file. No running app and
                      no generated target/openapi.json are involved. -->
             <plugin>
@@ -209,7 +208,7 @@
                 <configuration>
                     <sourceDirectory>src/docs/asciidoc</sourceDirectory>
                     <outputDirectory>${project.build.directory}/docs</outputDirectory>
-                    <!-- No src/docs/asciidoc until Slice 12. process-asciidoc already tolerates a missing
+                    <!-- src/docs/asciidoc may not exist yet. process-asciidoc already tolerates a missing
                          sourceDirectory (renders nothing, fails nothing): version 3.0.0 exposes no
                          failIfNoSources parameter, so declaring one only yields an "unknown parameter"
                          warning. Nothing to configure here. -->
@@ -250,8 +249,8 @@
         </plugins>
     </build>
 
-    <!-- Phase 3 Definition-of-Done gates (Charter 4.3). Kept out of the default lifecycle so that
-         `mvn verify` stays a green structural signal during Phase 2: `mvn verify -Pcoverage-gate`. -->
+    <!-- Release gates (coverage + dependency scan). Kept out of the default lifecycle so that
+         `mvn verify` stays a fast structural signal. Run them via -Pcoverage-gate. -->
     <profiles>
         <profile>
             <id>coverage-gate</id>

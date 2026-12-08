@@ -16,10 +16,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.client.ResourceAccessException;
 
 /**
- * Unit tests for {@link ProcessorInvoker}'s exception mapping (SPEC section 6).
+ * Unit tests for {@link ProcessorInvoker}'s exception mapping.
  *
  * <p>Only the four cases this class owns are asserted here. 5xx and bank-4xx mapping belong to
- * {@code BankSimulatorAdapter} (Slice 3) and are deliberately not repeated.
+ * {@code BankSimulatorAdapter} and are deliberately not repeated here.
  */
 class ProcessorInvokerTest {
 

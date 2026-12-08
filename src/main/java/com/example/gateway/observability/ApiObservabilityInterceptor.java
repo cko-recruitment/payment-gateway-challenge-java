@@ -9,7 +9,7 @@ import org.slf4j.MDC;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * HTTP-level observability: request counter, request timer and the correlation id (SPEC 11.1).
+ * HTTP-level observability: request counter, request timer and the correlation id.
  *
  * <p>Lives in the web layer on purpose. {@code afterCompletion} sees the <em>final</em> status code,
  * so 201 / 400 / 409 / 422 / 503 are tagged correctly. An AOP advice around the controller cannot do

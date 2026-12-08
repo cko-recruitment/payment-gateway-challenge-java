@@ -6,7 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Component;
 
 /**
- * Business metrics of the gateway (SPEC 11.1).
+ * Business metrics of the gateway.
  *
  * <p>INV-1: the only tag values are enum names ({@code status}, {@code result}), so cardinality is
  * bounded by the domain, not by traffic. High-cardinality identifiers (payment id, card fragments)
@@ -24,7 +24,7 @@ public class PaymentMetrics {
 
     private static final String RESULT_TAG = "result";
 
-    /** Outcome of an idempotency check (SPEC 2.4); the {@code result} tag domain. */
+    /** Outcome of an idempotency check; the {@code result} tag domain. */
     public enum IdempotencyResult {
         ABSENT,
         PENDING,

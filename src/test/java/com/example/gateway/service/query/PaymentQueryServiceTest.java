@@ -17,7 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Unit tests for the read path (Charter 8.5).
+ * Unit tests for the read path.
  *
  * <p>Only the repository is mocked: the read path deliberately has no other collaborators, which
  * {@code ArchitectureTest} enforces structurally.

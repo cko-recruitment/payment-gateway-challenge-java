@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * collaborator to the controller without removing any complexity.
  *
  * <p>REJECTED and UNKNOWN are <em>thrown</em> rather than rendered, so {@code GlobalExceptionHandler}
- * stays the only producer of problem responses (SPEC 3.4).
+ * stays the only producer of problem responses.
  *
  * <p>INV-1: the only accepted input is the PCI-free aggregate - a {@code PaymentRequest} cannot be
  * substituted, so card data cannot be copied into a response.

@@ -13,9 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * HTTP adapter for the generated {@link DefaultApi} contract.
  *
- * <p>Charter 8.1: protocol translation only, and now literally so - each endpoint body is a single
+ * <p>Protocol translation only, and now literally so - each endpoint body is a single
  * delegation. Both the status decision table and the DTO mapping live in {@link PaymentApiMapper},
- * and problem responses live in {@code GlobalExceptionHandler} (SPEC 3.4).
+ * and problem responses live in {@code GlobalExceptionHandler}.
  *
  * <p>INV-1: {@link Payment} carries no PAN or CVV, and {@link PaymentResponse} cannot express them,
  * so nothing PCI-bearing can reach the wire from here.
@@ -36,7 +36,7 @@ public class PaymentController implements DefaultApi {
 
     @Override
     public ResponseEntity<PaymentResponse> postPayment(PaymentRequest paymentRequest, String idempotencyKey) {
-        // SPEC 2.1: the header is optional. Generating a key keeps the flow identical (and keeps
+        // The header is optional. Generating a key keeps the flow identical (and keeps
         // the store's non-null contract) while giving this request no idempotent protection.
         String effectiveKey = idempotencyKey == null || idempotencyKey.isBlank()
                 ? UUID.randomUUID().toString()
@@ -47,7 +47,7 @@ public class PaymentController implements DefaultApi {
 
     @Override
     public ResponseEntity<PaymentResponse> getPayment(UUID id) {
-        // A miss surfaces as PaymentNotFoundException -> 404 via GlobalExceptionHandler (SPEC 3.5).
+        // A miss surfaces as PaymentNotFoundException -> 404 via GlobalExceptionHandler.
         Payment payment = queryService.findById(id);
         return ResponseEntity.ok().body(apiMapper.toDto(payment));
     }

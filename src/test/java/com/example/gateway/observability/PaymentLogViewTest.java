@@ -19,10 +19,10 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 /**
- * INV-1 guards for the logging allowlist (SPEC 11.1).
+ * INV-1 guards for the logging allowlist.
  *
  * <p>No Spring context: the projection is a value type, so the structural guarantees are asserted
- * directly on it (Charter 4.2: no test for getters, but these are contract assertions).
+ * directly on it: these are contract assertions, not getter tests.
  */
 class PaymentLogViewTest {
 

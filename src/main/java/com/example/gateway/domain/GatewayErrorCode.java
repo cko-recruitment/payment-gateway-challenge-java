@@ -7,7 +7,7 @@ package com.example.gateway.domain;
  * value of this enum plus the derived {@link #isRetryable()} flag.
  *
  * <p>The {@code type} URN and HTTP status are a separate, HTTP-level concern and are derived in
- * the controller layer (SPEC 3.2 / 3.3). This enum must stay free of HTTP knowledge.
+ * the controller layer . This enum must stay free of HTTP knowledge.
  */
 public enum GatewayErrorCode {
 

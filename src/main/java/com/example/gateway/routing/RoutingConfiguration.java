@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Wires merchant accounts to their processor (INV-4: adding a processor is configuration, not a
- * core-service change). Lives in a dedicated {@code @Configuration} so {@code @WebMvcTest} slices -
+ * core-service change). Lives in a dedicated {@code @Configuration} so {@code @WebMvcTest} contexts -
  * which exclude processor {@code @Component} beans - never try to build it.
  */
 @Configuration

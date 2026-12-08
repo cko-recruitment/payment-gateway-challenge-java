@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
  * Unit tests for {@link IdempotencyService} and {@link InMemoryIdempotencyStore}.
  *
  * <p>No Spring context and no processor: the store is a plain in-memory map and time is a fixed
- * {@link Clock}, so the TTL boundaries are asserted without sleeping (SPEC 2.5).
+ * {@link Clock}, so the TTL boundaries are asserted without sleeping.
  */
 class IdempotencyServiceTest {
 
@@ -122,7 +122,7 @@ class IdempotencyServiceTest {
 
     @Test
     void fingerprintIgnoresCvv() {
-        // SPEC 2.2: the digest is a function of exactly these eight fields, in this order, joined
+        // The digest is a function of exactly these eight fields, in this order, joined
         // by '|'. The CVV has no slot in the canonical string and no parameter that could carry
         // it, so it cannot influence the persisted fingerprint (INV-1).
         String expected = sha256Hex("ref-1|merchant-a|1000|USD|card|4242|12|2030");
@@ -137,7 +137,7 @@ class IdempotencyServiceTest {
 
     @Test
     void fingerprintChangesWithCurrency() {
-        // Normalisation per SPEC 2.2: trim then upper-case, so casing/spacing cannot fork a key.
+        // Normalisation: trim then upper-case, so casing/spacing cannot fork a key.
         assertThat(fingerprint(REFERENCE_ID, " usd ")).isEqualTo(fingerprint(REFERENCE_ID, "USD"));
         // A different currency is a different business request.
         assertThat(fingerprint(REFERENCE_ID, "USD")).isNotEqualTo(fingerprint(REFERENCE_ID, "EUR"));
@@ -153,7 +153,7 @@ class IdempotencyServiceTest {
         service.markCompleted("completed-unknown", fingerprint,
                 payment(PaymentStatus.UNKNOWN, GatewayErrorCode.PROCESSOR_UNCERTAIN));
 
-        // SPEC 2.5: 5 minutes for PENDING, 24 hours for a definite COMPLETED, forever for UNKNOWN.
+        // TTLs: 5 minutes for PENDING, 24 hours for a definite COMPLETED, forever for UNKNOWN.
         assertThat(store.find("expired-pending").orElseThrow().expiresAt())
                 .isEqualTo(NOW.plus(Duration.ofMinutes(5)));
         assertThat(store.find("completed-definite").orElseThrow().expiresAt())

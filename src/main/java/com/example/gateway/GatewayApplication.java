@@ -15,7 +15,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * Composition root for the payment gateway.
  *
  * <p>{@code @EnableScheduling} is required by INV-2: {@code IdempotencyService.cleanupExpired()}
- * is a {@code @Scheduled} sweep of expired idempotency slots (SPEC 2.5). Without it the PENDING
+ * is a {@code @Scheduled} sweep of expired idempotency slots. Without it the PENDING
  * TTL would never be enforced.
  */
 @OpenAPIDefinition(info = @Info(
@@ -42,7 +42,7 @@ public class GatewayApplication {
     }
 
     /**
-     * SPEC 3.4 forbids {@code detail} and {@code instance} in problem responses. The generated
+     * Problem responses must never carry {@code detail} or {@code instance}. The generated
      * RFC 7807 model carries a nullable {@code instance}, so null properties are omitted rather
      * than rendered as {@code "instance": null}.
      */

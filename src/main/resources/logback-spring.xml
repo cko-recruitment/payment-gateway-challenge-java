@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Console logging for the gateway (SPEC 11.1).
+  Console logging for the gateway.
 
   The [%X{correlationId:-NO_CORR}] field is what makes a log line joinable with the
   payment.api.* metrics: ApiObservabilityInterceptor puts the id in MDC for the duration of the

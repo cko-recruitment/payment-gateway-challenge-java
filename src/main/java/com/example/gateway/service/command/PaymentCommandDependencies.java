@@ -8,7 +8,7 @@ import com.example.gateway.service.validation.PaymentRequestValidator;
 import org.springframework.stereotype.Component;
 
 /**
- * Parameter object for {@link PaymentCommandService} (Charter 4.1: no more than four constructor
+ * Parameter object for {@link PaymentCommandService} (a constructor with more than four
  * parameters - the orchestrator legitimately needs six collaborators).
  *
  * <p>Annotated {@code @Component} on purpose: it keeps the wiring decision inside this package

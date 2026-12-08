@@ -19,7 +19,7 @@ import org.springframework.scheduling.config.ScheduledTaskHolder;
 /**
  * Proves that the TTL sweep is actually wired, not just implemented.
  *
- * <p>INV-2 / SPEC 2.5: {@link IdempotencyService#cleanupExpired()} is annotated
+ * <p>INV-2: {@link IdempotencyService#cleanupExpired()} is annotated
  * {@code @Scheduled(fixedDelay = 60_000)}; that annotation does nothing without
  * {@code @EnableScheduling} on the application class. This test asserts two separate things:
  *

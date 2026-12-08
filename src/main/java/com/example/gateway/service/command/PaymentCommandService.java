@@ -22,7 +22,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * Orchestrates the authorization write path in the order fixed by Charter 8.4.
+ * Orchestrates the authorization write path in a fixed, documented order.
  *
  * <p>INV-2: the idempotency claim happens before business validation, so a duplicated request is
  * stopped at the slot instead of being validated (and charged) twice, and a {@code COMPLETED} slot

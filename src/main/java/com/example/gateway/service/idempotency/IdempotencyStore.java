@@ -5,7 +5,7 @@ import java.util.Collection;
 import java.util.Optional;
 
 /**
- * Storage abstraction for idempotency slots (SPEC 2.3).
+ * Storage abstraction for idempotency slots.
  *
  * <p>INV-2: {@link #putIfAbsent(String, IdempotencyRecord)} must be atomic - it is the single
  * point that decides which of two concurrent requests with the same key is allowed downstream.

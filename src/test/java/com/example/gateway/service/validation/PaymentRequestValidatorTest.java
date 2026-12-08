@@ -11,8 +11,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Unit tests for the business rules delegated to {@link PaymentRequestValidator}.
  *
- * <p>Amount bounds are intentionally absent: they belong to the OpenAPI schema
- * (SPEC section 9).
+ * <p>Amount bounds are intentionally absent: the OpenAPI schema owns them.
  */
 class PaymentRequestValidatorTest {
 

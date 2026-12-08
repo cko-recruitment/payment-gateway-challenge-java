@@ -11,11 +11,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Metric contract tests (SPEC 11.1).
+ * Metric contract tests.
  *
  * <p>Isolated by design: {@link PaymentMetrics} is exercised directly on a
  * {@link SimpleMeterRegistry}. Wiring the increment calls into {@code PaymentCommandService} is
- * deferred to Slice 12, so nothing here needs the service layer.
+ * covered by {@code PaymentCommandServiceTest}, so nothing here needs the service layer.
  */
 class PaymentMetricsTest {
 

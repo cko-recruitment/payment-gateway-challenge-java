@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * adds no locking of its own, so the claim path stays a single atomic step and the service above
  * it cannot accidentally open a read-then-write window.
  *
- * <p>Not production-grade persistence by design (Charter section 2): a real deployment swaps this
+ * <p>Not production-grade persistence by design: a real deployment swaps this
  * for an idempotency table with a unique constraint, and nothing outside this class changes (INV-4).
  */
 @Component

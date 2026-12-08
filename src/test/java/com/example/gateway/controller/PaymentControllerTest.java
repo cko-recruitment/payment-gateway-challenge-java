@@ -42,10 +42,10 @@ import org.springframework.test.web.servlet.MvcResult;
 /**
  * HTTP contract tests for {@link PaymentController} plus {@code GlobalExceptionHandler}.
  *
- * <p>Web slice only: services are mocked, no Spring service/repository beans are started and the
- * bank simulator is never touched (Charter 4.2 IT rules).
+ * <p>Web layer only: services are mocked, no Spring service/repository beans are started and the
+ * bank simulator is never touched (the test-layer rules).
  *
- * <p>Every error case asserts the six SPEC 3.4 properties: status, type URN, title,
+ * <p>Every error case asserts the six contract properties: status, type URN, title,
  * gatewayErrorCode, retryable, and the absence of PCI / diagnostic fields.
  */
 @WebMvcTest(PaymentController.class)
@@ -134,7 +134,7 @@ class PaymentControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("Idempotency-Key", KEY)
                         .content(REQUEST_BODY))
-                // SPEC 3.3: an UNKNOWN outcome is an RFC 7807 problem with the processor-unavailable
+                // An UNKNOWN outcome is an RFC 7807 problem with the processor-unavailable
                 // URN; the payment status itself is not representable in the problem body.
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().contentType("application/problem+json"))
@@ -322,7 +322,7 @@ class PaymentControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.gatewayErrorCode").value("INVALID_REQUEST"));
 
-        // SPEC 3.5: a REJECTED payment is never persisted, so it can never be retrieved by id.
+        // A REJECTED payment is never persisted, so it can never be retrieved by id.
         given(queryService.findById(PAYMENT_ID)).willThrow(new PaymentNotFoundException(PAYMENT_ID));
 
         mockMvc.perform(get("/payments/{id}", PAYMENT_ID))
@@ -343,7 +343,7 @@ class PaymentControllerTest {
                         .content(REQUEST_BODY))
                 .andExpect(status().isCreated());
 
-        // SPEC 2.1 Option A: without the header the controller still supplies a usable key, so the
+        // Without the header the controller still supplies a usable key, so the
         // write path always receives a non-null key and the store's non-null contract holds.
         ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
         verify(commandService).process(any(), keyCaptor.capture());

@@ -10,15 +10,15 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
 /**
- * Single place where problem responses are produced (SPEC 3.2 - 3.4).
+ * Single place where problem responses are produced.
  *
  * <p>INV-3: only the gateway's own {@code gatewayErrorCode} and its derived {@code retryable} flag
  * reach the client. Exception messages, stack traces and downstream text are never copied into the
  * body, so a PAN/CVV that slipped into an exception message could not leak.
  *
- * <p>SPEC 3.4: the body carries exactly the five contract fields. The RFC 7807 diagnostic fields are
+ * <p>The body carries exactly the five contract fields. The RFC 7807 diagnostic fields are
  * never set, and exception messages/stack traces are never copied in. {@code type} and {@code title}
- * are derived from the HTTP status, which makes the 1:1 mapping of SPEC 3.2 structural rather than
+ * are derived from the HTTP status, which makes the 1:1 status-to-type mapping structural rather than
  * duplicated per handler.
  *
  * <p>Scoped to the controller package so that unmapped paths and disabled actuator endpoints fall
@@ -36,19 +36,19 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, GatewayErrorCode.INVALID_REQUEST);
     }
 
-    /** OpenAPI {@code @Valid} failures are stopped at the controller boundary (SPEC 8). */
+    /** OpenAPI {@code @Valid} failures are stopped at the controller boundary. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetails> handleSchemaViolation(MethodArgumentNotValidException failure) {
         return problem(HttpStatus.BAD_REQUEST, GatewayErrorCode.INVALID_REQUEST);
     }
 
-    /** Same key is still in flight (SPEC 2.4): 409, never a downstream call. */
+    /** Same key is still in flight: 409, never a downstream call. */
     @ExceptionHandler(IdempotencyConflictException.class)
     public ResponseEntity<ProblemDetails> handleIdempotencyInProgress(IdempotencyConflictException failure) {
         return problem(HttpStatus.CONFLICT, GatewayErrorCode.IDEMPOTENCY_IN_PROGRESS);
     }
 
-    /** Same key, different request (SPEC 2.4): 422, the first result is not silently replayed. */
+    /** Same key, different request: 422, the first result is not silently replayed. */
     @ExceptionHandler(IdempotencyKeyReusedException.class)
     public ResponseEntity<ProblemDetails> handleIdempotencyKeyReused(IdempotencyKeyReusedException failure) {
         return problem(HttpStatus.UNPROCESSABLE_ENTITY, GatewayErrorCode.IDEMPOTENCY_KEY_REUSED);
@@ -60,7 +60,7 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, failure.gatewayErrorCode());
     }
 
-    /** SPEC 3.5: REJECTED payments are never persisted, so a lookup cannot find them. */
+    /** REJECTED payments are never persisted, so a lookup cannot find them. */
     @ExceptionHandler(PaymentNotFoundException.class)
     public ResponseEntity<ProblemDetails> handlePaymentNotFound(PaymentNotFoundException failure) {
         return problem(HttpStatus.NOT_FOUND, GatewayErrorCode.PAYMENT_NOT_FOUND);
