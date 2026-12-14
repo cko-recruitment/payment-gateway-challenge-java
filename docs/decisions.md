@@ -15,7 +15,7 @@ reason, and consequence here; separate ADR files are unnecessary at the current 
 Use Java 17, the checked-in Gradle wrapper, Spring MVC, the configured `RestTemplate`,
 constructor injection, and the existing controller/service/repository structure. Add a small
 bank client and Jakarta Bean Validation. Keep the provided framework versions for this task
-unless a concrete compatibility issue requires a change.
+unless a concrete compatibility or security issue requires a change.
 
 Reason: the starter already supplies the needed HTTP, testing, and OpenAPI capabilities.
 The assessment rewards maintainability; additional frameworks and generic abstractions
@@ -74,6 +74,9 @@ creation attempt and has no payment ID or retrieval record.
 - Require integer JSON tokens for expiry month/year and amount. Disable fractional-to-integer
   and string-to-number coercion for these fields, and numeric-to-string coercion for PAN/CVV.
   Use nullable input fields so omission and null cannot silently become zero.
+- Reject additional JSON values or garbage following the request object. Trailing JSON
+  whitespace is allowed. The shared mapper enables `FAIL_ON_TRAILING_TOKENS` so validation
+  cannot accept a valid first object while silently ignoring the rest of the document.
 - Accept exactly `GBP`, `USD`, and `EUR`, case-sensitive. This is the chosen three-code
   allowlist; do not accept every currency recognized by the JDK.
 - Interpret the expiry requirement literally: `YearMonth(expiry)` must be strictly after
@@ -238,7 +241,7 @@ The native platform keeps Spring Boot 3.1.5 as the application baseline while al
 analysis tool to resolve its own dependencies. Avoid tool fixes that force newer libraries
 onto the application runtime.
 
-Two justified filters live in `config/spotbugs/exclude.xml`: `SPRING_ENDPOINT` is
+The original filters in `config/spotbugs/exclude.xml` cover two cases: `SPRING_ENDPOINT` is
 [endpoint inventory](https://find-sec-bugs.github.io/bugs.htm#SPRING_ENDPOINT), and
 `EI_EXPOSE_REP2` is excluded only for the service constructor accepting
 `PaymentsRepository`, whose shared mutable state is intentional Spring dependency injection.
@@ -247,8 +250,45 @@ log was removed after a log-injection warning, and JSON tests now declare the sp
 exception rather than a blanket `Exception`. This keeps the gate useful without adding
 sanitization to a log line the application does not need.
 
+The protocol regression added for D9 has one further test-only `UNENCRYPTED_SOCKET` filter,
+restricted to the exact `TomcatRequestParsingTest` method and parameter types. It sends raw
+HTTP solely to its own server bound to `127.0.0.1` on a random port, with no card data. Raw
+HTTP is necessary to construct trailers that a normal HTTP client would refuse to send.
+The unencrypted-socket detector remains enabled for production code and every other method.
+
 Sources: [Gradle Checkstyle integration](https://docs.gradle.org/8.2.1/userguide/checkstyle_plugin.html),
 [SpotBugs Gradle integration](https://github.com/spotbugs/spotbugs-gradle-plugin),
 [FindSecBugs](https://find-sec-bugs.github.io/),
 [Checkstyle runtime compatibility](https://checkstyle.org/), and
 [Spring Boot's native BOM support](https://docs.spring.io/spring-boot/docs/3.1.5/gradle-plugin/reference/htmlsingle/#managing-dependencies.gradle-bom-support).
+
+## D9 - Fix the P1 review findings
+
+F1: override the starter's embedded Tomcat 10.1.15 with application-scoped dependency
+constraints for `tomcat-embed-core`, `tomcat-embed-el`, and `tomcat-embed-websocket`, all using
+10.1.63. This release is published for all three modules and stays within the Java 17-compatible
+Tomcat 10.1 family. Keep Spring Boot 3.1.5 and the Gradle wrapper unchanged; this is a targeted
+server security update rather than an application framework migration.
+
+Reason: the packaged 10.1.15 falls within the affected range of CVE-2023-46589. Native BOM
+constraints let a patched server release win over the starter's older recommendation without
+changing the analysis tools' dependencies. Keep the three embedded modules aligned when
+changing this pin. Sources: [Apache's security advisory](https://tomcat.apache.org/security-10.html)
+and [Tomcat version/Java compatibility](https://tomcat.apache.org/whichversion.html).
+
+`TomcatRequestParsingTest` exercises the real embedded server with a test-only request reader.
+It accepts a valid chunked body and requires HTTP 400 for invalid or oversized trailers even
+when the reader handles the resulting `IOException`. This checks the container error-handling
+path involved in the advisory. The test servlet is registered only by `@TestConfiguration`;
+it does not add a production payment-processing route. No bank service or Docker is used.
+This direct HTTP regression is not a full reverse-proxy penetration test or a complete
+dependency CVE audit.
+
+F2: enable `DeserializationFeature.FAIL_ON_TRAILING_TOKENS` in the existing shared Jackson
+customizer. Field validation alone cannot inspect unread bytes. Tests reject a second object,
+array, scalar, or invalid text after the payment object and preserve legal trailing whitespace.
+The single-document rule will also apply to the bank response DTOs introduced in P2.
+
+F3: correct the handoff's stale Git snapshot. P1 is already committed at `c55bcf6`; these
+review fixes are subsequent working-tree changes. Inspect Git again before each session;
+the progress document records a snapshot and cannot track later user commits automatically.

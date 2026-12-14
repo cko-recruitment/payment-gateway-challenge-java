@@ -12,4 +12,12 @@
       params="com.checkout.payment.gateway.repository.PaymentsRepository"/>
     <Bug pattern="EI_EXPOSE_REP2"/>
   </Match>
+
+  <!-- Raw HTTP is required for malformed-trailer tests; both server and client use loopback. -->
+  <Match>
+    <Class name="com.checkout.payment.gateway.configuration.TomcatRequestParsingTest"/>
+    <Method name="validatesTrailersEvenWhenTheApplicationHandlesTheReadFailure"
+      params="java.lang.String,java.lang.String,int"/>
+    <Bug pattern="UNENCRYPTED_SOCKET"/>
+  </Match>
 </FindBugsFilter>

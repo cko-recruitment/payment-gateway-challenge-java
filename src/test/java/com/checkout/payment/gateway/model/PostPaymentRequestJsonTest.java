@@ -99,4 +99,19 @@ class PostPaymentRequestJsonTest {
     assertThatThrownBy(() -> objectMapper.readValue(json, PostPaymentRequest.class))
         .isInstanceOf(JsonProcessingException.class);
   }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "[]", "true", "null", "1", "\"extra\"", "garbage"})
+  void rejectsContentAfterThePaymentObject(String suffix) {
+    assertThatThrownBy(() -> objectMapper.readValue(VALID_JSON + suffix, PostPaymentRequest.class))
+        .isInstanceOf(JsonProcessingException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"\n", "\r\n", "\t", " \r\n\t"})
+  void acceptsTrailingJsonWhitespace(String suffix) throws JsonProcessingException {
+    assertThat(objectMapper.readValue(VALID_JSON + suffix, PostPaymentRequest.class))
+        .isEqualTo(new PostPaymentRequest("0000000000000001", 7, 2026, "GBP", Long.MAX_VALUE,
+            "012"));
+  }
 }

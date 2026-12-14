@@ -4,18 +4,20 @@ Updated: 2026-12-14 (Europe/Tallinn).
 
 ## Current state
 
-- User authorized P1 implementation and then local security/cleanliness tooling, with tests
-  and updates to decisions/progress.
-- Branch: `P1/payment-gateway`, based on `main` at `78be4c6`.
+- User authorized fixes for the P1 review findings: Tomcat dependencies, trailing JSON,
+  and this handoff's stale Git state.
+- Branch: `P1/payment-gateway`. The P1 baseline is committed at `c55bcf6`, based on `main`
+  at `78be4c6`. Git information here is a session snapshot; check live Git before continuing.
 - P1 is implemented. POST processing, bank integration, and public rejection/error responses
   are still pending in their planned phases.
-- No commits, pushes, or pull requests have been created. Planning and implementation
-  changes remain in the working tree.
+- This session's review fixes remain uncommitted in the working tree. This session has
+  created no commits, pushes, or pull requests.
 
 ## Implementation checklist
 
 - [x] P0: inspect assignment/starter/simulator, establish branch and baseline, prepare plan.
 - [x] P1: safe models, JSON handling, and request validation.
+- [x] P1 review fixes: dependencies, JSON completion, handoff, and regression tests verified.
 - [ ] P2: acquiring bank client with deterministic contract tests.
 - [ ] P3: POST processing, safe storage, and GET round trips.
 - [ ] P4: rejection, technical errors, and complete boundary coverage.
@@ -43,8 +45,9 @@ The working contract and assumptions are in [design decisions](decisions.md).
 
 - Added Checkstyle and SpotBugs with FindSecBugs to `check` and therefore `build`, covering
   production and test code. Versions are pinned in `build.gradle`; findings fail the build.
-- Checkstyle follows the starter's Java formatting. The two SpotBugs filters are limited to
-  endpoint inventory and the service's intentional repository injection; reasons are in
+- Checkstyle follows the starter's Java formatting. SpotBugs filters cover endpoint inventory,
+  the service's intentional repository injection, and one loopback-only protocol test method;
+  reasons are in
   [D8](decisions.md#d8---local-quality-and-security-gates).
 - Switched to the native application-scoped Spring Boot BOM to isolate tool dependencies;
   the starter's global dependency management crashed the newer analysis runtime.
@@ -53,6 +56,25 @@ The working contract and assumptions are in [design decisions](decisions.md).
 - Added [running instructions and report locations](../README.md#quality-and-security-checks).
   No SonarQube service, token, or source-code upload is required. Dependency CVEs were not
   audited by these checks.
+
+## Review fixes
+
+- Constrained embedded Tomcat core, EL, and WebSocket to 10.1.63 while retaining Spring Boot
+  3.1.5, JDK 17, and the Gradle wrapper. Inspect the packaged JAR as well as declared versions.
+- Added a real embedded-server test: valid chunked input must return 200; invalid and oversized
+  trailers must return 400 even when application code handles the input-read exception.
+  The fixture binds only to `127.0.0.1` on a random port and adds no production servlet.
+- Enabled `FAIL_ON_TRAILING_TOKENS` in the shared Jackson mapper. Added seven trailing-content
+  rejection cases and four legal trailing-whitespace cases.
+- Before the fixes, the focused run executed 69 cases and failed nine: all seven JSON suffixes
+  were accepted, and both malformed HTTP trailers returned 200. This confirmed the regressions
+  against the original configuration. The final build passed with all 139 tests, zero failures,
+  errors, or skips, and all four quality/security analysis tasks passing.
+- Inspected the packaged application JAR: core, EL, and WebSocket are all Tomcat 10.1.63;
+  the test-only servlet is absent. This fixes the reviewed dependency issue without claiming
+  a complete dependency audit or reverse-proxy penetration test.
+- Corrected the committed-baseline snapshot above. Reasons and verification limits are in
+  [D9](decisions.md#d9---fix-the-p1-review-findings). P2 remains the next implementation slice.
 
 ## Verification and local environment
 
@@ -72,18 +94,18 @@ The working contract and assumptions are in [design decisions](decisions.md).
 - After that cleanup, `.\gradlew.bat check --no-daemon` passed with JDK 17; existing test and
   analysis outputs were up to date. Verified in IntelliJ that the blocking Gradle/XML errors
   and the Groovy enum/task-type warnings cleared. No inspections were disabled.
-- The full build command below completed successfully: **125 tests passed**, with zero failures,
-  errors, or skips across five test classes. The count includes parameterized cases:
-  validation 54, JSON binding 55, safe payment invariants 9, UTC clock boundaries 4, retrieval 3.
+- The committed P1 baseline passed 125 tests. Review fixes add 14 regression cases for a total
+  of **139 tests** across six classes: validation 54, JSON binding 66, safe payment invariants 9,
+  UTC clock boundaries 4, retrieval 3, and real Tomcat HTTP parsing 3.
 - Tests cover missing/null/blank inputs, length and ASCII digit boundaries, supported
   currencies, expiry month/year and rollover, positive long amounts, JSON types/overflow,
   leading zeroes, sensitive string output/messages, and the safe retrieval contract.
 - `checkstyleMain`, `checkstyleTest`, `spotbugsMain`, and `spotbugsTest` passed with zero
   unexcluded findings. Both SpotBugs XML reports confirm FindSecBugs is enabled and there
   are no analysis errors. Executable and plain JARs were produced under `build/libs/`.
-- Documentation checks passed: 25 local links/anchors resolve across five Markdown files.
-  Whitespace/EditorConfig, XML configuration, and `git diff --check` passed. No obsolete
-  model references remain.
+- Documentation checks passed: all 27 local links/anchors resolve across five Markdown files.
+  Changed-file whitespace/EditorConfig, XML configuration, and `git diff --check` passed.
+  No obsolete model references remain.
 - The existing Git index was preserved; no files were staged or unstaged by this work.
 - `.editorconfig` and `imposters/` remain unchanged. No additional testing library was added.
 - Docker Compose v2.24.6 is installed. The bank simulator was inspected but not started;

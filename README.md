@@ -65,6 +65,12 @@ false positive before adding a narrowly scoped, explained exclusion.
 
 These are source/bytecode checks; dependency CVE auditing and code review are separate.
 
+The embedded Tomcat modules are constrained to 10.1.63 as a targeted security update to
+the starter. A local HTTP regression test covers valid and malformed chunked-request trailers;
+normal tests still need no bank simulator or Docker. The shared Jackson mapper also rejects
+extra values or garbage after a JSON document. See [the review decisions](docs/decisions.md#d9---fix-the-p1-review-findings)
+for the dependency choice and the limits of this verification.
+
 ## Template structure
 
 src/ - A skeleton SpringBoot Application

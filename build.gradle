@@ -12,6 +12,8 @@ plugins {
 group = 'com.checkout'
 version = '0.0.1-SNAPSHOT'
 
+def tomcatVersion = '10.1.63'
+
 java {
     sourceCompatibility = '17'
 }
@@ -22,6 +24,13 @@ repositories {
 
 dependencies {
     implementation platform(SpringBootPlugin.BOM_COORDINATES)
+
+    // Keep the embedded server modules aligned on the same security patch release.
+    constraints {
+        implementation "org.apache.tomcat.embed:tomcat-embed-core:${tomcatVersion}"
+        implementation "org.apache.tomcat.embed:tomcat-embed-el:${tomcatVersion}"
+        implementation "org.apache.tomcat.embed:tomcat-embed-websocket:${tomcatVersion}"
+    }
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'

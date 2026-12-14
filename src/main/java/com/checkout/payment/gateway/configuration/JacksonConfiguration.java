@@ -1,5 +1,6 @@
 package com.checkout.payment.gateway.configuration;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.type.LogicalType;
@@ -13,6 +14,7 @@ public class JacksonConfiguration {
   @Bean
   public Jackson2ObjectMapperBuilderCustomizer strictJsonTypes() {
     return builder -> builder.postConfigurer(mapper -> {
+      mapper.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
       mapper.coercionConfigFor(LogicalType.Integer)
           .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
           .setCoercion(CoercionInputShape.String, CoercionAction.Fail)

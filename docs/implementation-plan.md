@@ -166,6 +166,7 @@ exercise one complete POST -> stored result -> GET flow through the application 
 | Currency | Only the three chosen uppercase codes accepted | Validation |
 | Amount | Missing/null, zero/negative, fraction, numeric string, and overflow rejected; positive integer accepted | JSON + validation |
 | JSON types | Numeric PAN/CVV, string expiry fields, and malformed JSON rejected | MockMvc |
+| JSON document | Extra JSON values or garbage after the request object rejected; trailing whitespace accepted | Jackson binding |
 | Invalid POST | HTTP 400, `Rejected`, no ID, no bank interactions, no save, no sensitive echo | MockMvc + service |
 | Bank request | Exact field names, full synthetic PAN, string CVV, `MM/YYYY`, integer amount | Bank client |
 | Bank result | True -> Authorized; false with empty authorization code -> Declined | Bank client + service |
