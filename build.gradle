@@ -1,7 +1,12 @@
+import com.github.spotbugs.snom.Confidence
+import com.github.spotbugs.snom.Effort
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+
 plugins {
     id 'java'
+    id 'checkstyle'
+    id 'com.github.spotbugs' version '6.5.15'
     id 'org.springframework.boot' version '3.1.5'
-    id 'io.spring.dependency-management' version '1.0.15.RELEASE'
 }
 
 group = 'com.checkout'
@@ -16,12 +21,48 @@ repositories {
 }
 
 dependencies {
+    implementation platform(SpringBootPlugin.BOM_COORDINATES)
+
     implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.2.0'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+    spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.14.0'
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+checkstyle {
+    toolVersion = '12.3.1'
+    maxWarnings = 0
+}
+
+spotbugs {
+    toolVersion = '4.10.5'
+    effort = Effort.MAX
+    // Read the enum field, bypassing Kotlin's generated nested LOW class.
+    reportLevel = Confidence.@LOW
+    ignoreFailures = false
+    excludeFilter = file('config/spotbugs/exclude.xml')
+}
+
+tasks.withType(Checkstyle).configureEach {
+    reports {
+        html.required = true
+        xml.required = true
+    }
+}
+
+tasks.named('spotbugsMain') {
+    reports.maybeCreate('html').required = true
+    reports.maybeCreate('xml').required = true
+}
+
+tasks.named('spotbugsTest') {
+    reports.maybeCreate('html').required = true
+    reports.maybeCreate('xml').required = true
 }

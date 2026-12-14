@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- Endpoint inventory is informational; vulnerability detectors remain enabled. -->
+  <Match>
+    <Bug pattern="SPRING_ENDPOINT"/>
+  </Match>
+
+  <!-- Spring deliberately shares this repository; copying it would break payment retrieval. -->
+  <Match>
+    <Class name="com.checkout.payment.gateway.service.PaymentGatewayService"/>
+    <Method name="&lt;init&gt;"
+      params="com.checkout.payment.gateway.repository.PaymentsRepository"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+</FindBugsFilter>
