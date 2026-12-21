@@ -1,6 +1,7 @@
 package com.checkout.payment.gateway.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -56,6 +57,47 @@ class BankClientTest {
     BankClient bankClient = new BankClient(restTemplate, "http://localhost:8080");
     server.expect(requestTo("http://localhost:8080/payments"))
         .andRespond(withServerError());
+
+    assertThrows(BankUnavailableException.class, () -> bankClient.authorize(request()));
+    server.verify();
+  }
+
+  @Test
+  void returnsDeclinedResponse() {
+    RestTemplate restTemplate = new RestTemplate();
+    MockRestServiceServer server = MockRestServiceServer.createServer(restTemplate);
+    BankClient bankClient = new BankClient(restTemplate, "http://localhost:8080");
+    server.expect(requestTo("http://localhost:8080/payments"))
+        .andRespond(withSuccess(
+            "{\"authorized\":false,\"authorization_code\":\"\"}",
+            MediaType.APPLICATION_JSON));
+
+    BankPaymentResponse response = bankClient.authorize(request());
+
+    assertFalse(response.authorized());
+    assertEquals("", response.authorizationCode());
+    server.verify();
+  }
+
+  @Test
+  void rejectsEmptyBankResponse() {
+    RestTemplate restTemplate = new RestTemplate();
+    MockRestServiceServer server = MockRestServiceServer.createServer(restTemplate);
+    BankClient bankClient = new BankClient(restTemplate, "http://localhost:8080");
+    server.expect(requestTo("http://localhost:8080/payments"))
+        .andRespond(withSuccess("", MediaType.APPLICATION_JSON));
+
+    assertThrows(BankUnavailableException.class, () -> bankClient.authorize(request()));
+    server.verify();
+  }
+
+  @Test
+  void rejectsBankResponseWithoutAuthorizationOutcome() {
+    RestTemplate restTemplate = new RestTemplate();
+    MockRestServiceServer server = MockRestServiceServer.createServer(restTemplate);
+    BankClient bankClient = new BankClient(restTemplate, "http://localhost:8080");
+    server.expect(requestTo("http://localhost:8080/payments"))
+        .andRespond(withSuccess("{\"authorization_code\":\"auth-code\"}", MediaType.APPLICATION_JSON));
 
     assertThrows(BankUnavailableException.class, () -> bankClient.authorize(request()));
     server.verify();

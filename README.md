@@ -100,3 +100,7 @@ Run the unit and controller test suite with:
 ```
 
 The tests do not require Docker; the bank client uses a mock HTTP server.
+
+Generate a JaCoCo line and branch coverage report with `./gradlew jacocoTestReport`.
+The HTML report is at `build/reports/jacoco/test/html/index.html` and the XML
+report is at `build/reports/jacoco/test/jacocoTestReport.xml`.
